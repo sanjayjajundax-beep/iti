@@ -8714,7 +8714,20 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('.saved-result-
    else makeBook(monthlyRows(period),'मासिक अंक',`Monthly_Marks_${currentTrade}_${period}.xlsx`);
    $('iexStatus').textContent='पोर्टल में सुरक्षित रिकॉर्ड की Excel फाइल तैयार हो गई।';
  }
- function headerIndex(headers,aliases){for(let i=0;i<headers.length;i++){const h=safe(headers[i]);if(aliases.some(a=>h===safe(a)))return i;}return -1;}
+ // Excel headers को normalize करके पहचानें: (P/A/L), punctuation, extra spaces आदि को अनदेखा करें।
+ function normalizeExcelHeader(value){
+   return String(value??'').normalize('NFKC').trim().toLowerCase()
+     .replace(/\([^)]*(?:p\s*\/\s*a\s*\/\s*l|present|absent|leave)[^)]*\)/gi,' ')
+     .replace(/[\s_\-().:/\\]+/g,'');
+ }
+ function headerIndex(headers,aliases){
+   const normalizedAliases=aliases.map(normalizeExcelHeader);
+   for(let i=0;i<headers.length;i++){
+     const h=normalizeExcelHeader(headers[i]);
+     if(normalizedAliases.includes(h))return i;
+   }
+   return -1;
+ }
  function val(row,index){return index<0?'':row[index]??'';}
  function attendanceStatus(v){const x=safe(v);if(!x)return '';if(['p','present','presented','उपस्थित','हाजिर'].includes(x))return 'P';if(['a','absent','अनुपस्थित','गैरहाजिर'].includes(x))return 'A';if(['l','leave','छुट्टी','अवकाश'].includes(x))return 'L';return null;}
  function weeklyStatus(v){const x=String(v??'').trim();if(!x)return '';const k=safe(x);if(['regular','regularcheck','नियमितचेक','नियमित'].includes(k))return 'नियमित चेक';if(['irregular','अनियमित'].includes(k))return 'अनियमित';if(['pending','जांचलंबित','जाँचलंबित','लंबित'].includes(k))return 'जांच लंबित';if(['na','notapplicable','लागूनहीं'].includes(k))return 'लागू नहीं';return null;}
@@ -8728,7 +8741,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('.saved-result-
     if(rollI<0)throw new Error('रोल नंबर वाला कॉलम नहीं मिला। कृपया पोर्टल का टेम्पलेट इस्तेमाल करें।');
     const rollMap=getRollMap(),errors=[],valid=[],kind=getKind();
     if(kind==='attendance'){
-      const dateI=headerIndex(headers,['दिनांक','तारीख','date']),morningI=headerIndex(headers,['सुबह सत्र','सुबह','morning','morning session','m']),eveningI=headerIndex(headers,['शाम सत्र','शाम','evening','evening session','e']),singleStatusI=headerIndex(headers,['स्थिति','हाजिरी','attendance','status']),sessionI=headerIndex(headers,['सत्र','session']);
+      const dateI=headerIndex(headers,['दिनांक','तारीख','date']),morningI=headerIndex(headers,['सुबह सत्र (P/A/L)','सुबह सत्र','सुबह','morning','morning session','m']),eveningI=headerIndex(headers,['शाम सत्र (P/A/L)','शाम सत्र','शाम','evening','evening session','e']),singleStatusI=headerIndex(headers,['स्थिति','हाजिरी','attendance','status']),sessionI=headerIndex(headers,['सत्र','session']);
       if(dateI<0)throw new Error('उपस्थिति शीट में दिनांक कॉलम अनिवार्य है।');
       if(morningI<0&&eveningI<0&&singleStatusI<0)throw new Error('सुबह सत्र या शाम सत्र का कॉलम नहीं मिला।');
       data.forEach((r,n)=>{const roll=String(val(r,rollI)).trim(),st=rollMap.get(roll),date=normDate(val(r,dateI));if(!st){errors.push(`पंक्ति ${n+2}: रोल नंबर ${roll||'(खाली)'} इस ट्रेड में नहीं मिला।`);return;}if(!date){errors.push(`पंक्ति ${n+2}: दिनांक गलत है।`);return;}
