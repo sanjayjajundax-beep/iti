@@ -8714,20 +8714,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('.saved-result-
    else makeBook(monthlyRows(period),'मासिक अंक',`Monthly_Marks_${currentTrade}_${period}.xlsx`);
    $('iexStatus').textContent='पोर्टल में सुरक्षित रिकॉर्ड की Excel फाइल तैयार हो गई।';
  }
- // Excel headers को normalize करके पहचानें: (P/A/L), punctuation, extra spaces आदि को अनदेखा करें।
- function normalizeExcelHeader(value){
-   return String(value??'').normalize('NFKC').trim().toLowerCase()
-     .replace(/\([^)]*(?:p\s*\/\s*a\s*\/\s*l|present|absent|leave)[^)]*\)/gi,' ')
-     .replace(/[\s_\-().:/\\]+/g,'');
- }
- function headerIndex(headers,aliases){
-   const normalizedAliases=aliases.map(normalizeExcelHeader);
-   for(let i=0;i<headers.length;i++){
-     const h=normalizeExcelHeader(headers[i]);
-     if(normalizedAliases.includes(h))return i;
-   }
-   return -1;
- }
+ function headerIndex(headers,aliases){for(let i=0;i<headers.length;i++){const h=safe(headers[i]);if(aliases.some(a=>h===safe(a)))return i;}return -1;}
  function val(row,index){return index<0?'':row[index]??'';}
  function attendanceStatus(v){const x=safe(v);if(!x)return '';if(['p','present','presented','उपस्थित','हाजिर'].includes(x))return 'P';if(['a','absent','अनुपस्थित','गैरहाजिर'].includes(x))return 'A';if(['l','leave','छुट्टी','अवकाश'].includes(x))return 'L';return null;}
  function weeklyStatus(v){const x=String(v??'').trim();if(!x)return '';const k=safe(x);if(['regular','regularcheck','नियमितचेक','नियमित'].includes(k))return 'नियमित चेक';if(['irregular','अनियमित'].includes(k))return 'अनियमित';if(['pending','जांचलंबित','जाँचलंबित','लंबित'].includes(k))return 'जांच लंबित';if(['na','notapplicable','लागूनहीं'].includes(k))return 'लागू नहीं';return null;}
@@ -8741,7 +8728,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('.saved-result-
     if(rollI<0)throw new Error('रोल नंबर वाला कॉलम नहीं मिला। कृपया पोर्टल का टेम्पलेट इस्तेमाल करें।');
     const rollMap=getRollMap(),errors=[],valid=[],kind=getKind();
     if(kind==='attendance'){
-      const dateI=headerIndex(headers,['दिनांक','तारीख','date']),morningI=headerIndex(headers,['सुबह सत्र (P/A/L)','सुबह सत्र','सुबह','morning','morning session','m']),eveningI=headerIndex(headers,['शाम सत्र (P/A/L)','शाम सत्र','शाम','evening','evening session','e']),singleStatusI=headerIndex(headers,['स्थिति','हाजिरी','attendance','status']),sessionI=headerIndex(headers,['सत्र','session']);
+      const dateI=headerIndex(headers,['दिनांक','तारीख','date']),morningI=headerIndex(headers,['सुबह सत्र','सुबह','morning','morning session','m']),eveningI=headerIndex(headers,['शाम सत्र','शाम','evening','evening session','e']),singleStatusI=headerIndex(headers,['स्थिति','हाजिरी','attendance','status']),sessionI=headerIndex(headers,['सत्र','session']);
       if(dateI<0)throw new Error('उपस्थिति शीट में दिनांक कॉलम अनिवार्य है।');
       if(morningI<0&&eveningI<0&&singleStatusI<0)throw new Error('सुबह सत्र या शाम सत्र का कॉलम नहीं मिला।');
       data.forEach((r,n)=>{const roll=String(val(r,rollI)).trim(),st=rollMap.get(roll),date=normDate(val(r,dateI));if(!st){errors.push(`पंक्ति ${n+2}: रोल नंबर ${roll||'(खाली)'} इस ट्रेड में नहीं मिला।`);return;}if(!date){errors.push(`पंक्ति ${n+2}: दिनांक गलत है।`);return;}
@@ -8782,6 +8769,10 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('.saved-result-
      valid.forEach(x=>{const st=rollMap.get(x.roll),dt=new Date(x.date+'T00:00:00'),d=dt.getDate(),hols=appData.holidays?.[currentCollegeId]?.[currentTrade]?.[period]||[];if(x.date.slice(0,7)!==period||dt>today||(st?.admissionDate&&x.date<st.admissionDate)||dt.getDay()===0||hols.map(Number).includes(d)){skipped++;return;}
        target[x.roll]||={};if(x.m)target[x.roll][`${d}_m`]=x.m;if(x.e)target[x.roll][`${d}_e`]=x.e;changed++;
      });
+     // इम्पोर्ट किए गए attendance records केवल चुने गए YYYY-MM माह में रहें।
+     // इम्पोर्ट के बाद मुख्य रजिस्टर को भी उसी माह पर ले जाएँ ताकि दूसरे माह का पुराना view न दिखे।
+     const monthPicker=$('selectedMonth');
+     if(monthPicker) monthPicker.value=period;
      if(typeof renderRegister==='function')renderRegister();
    } else if(kind==='weekly'){
      appData.weeklyRecordChecks||={};appData.weeklyRecordChecks[currentCollegeId]||={};appData.weeklyRecordChecks[currentCollegeId][currentTrade]||={};
@@ -8798,10 +8789,24 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('.saved-result-
      if(typeof renderEvaluationTable==='function')renderEvaluationTable();
    }
    await syncWithFirebase();
+   // Firebase sync पूरा होने के बाद भी उसी माह के रिकॉर्ड को फिर से render करें।
+   if(kind==='attendance'){
+     const monthPicker=$('selectedMonth');
+     if(monthPicker) monthPicker.value=period;
+     if(typeof renderRegister==='function')renderRegister();
+   }
    pendingImport=null;$('iexApply').disabled=true;$('iexFile').value='';
    $('iexStatus').textContent=`इम्पोर्ट पूरा हुआ।\nसफल विद्यार्थी / पंक्तियाँ: ${changed}\nछोड़ी गई पंक्तियाँ: ${skipped}\nजाँच में पहले से मिली त्रुटियाँ: ${errors.length}\nडेटा लोकल और Firebase में सुरक्षित करने का प्रयास किया गया।`;
    showToast(`Excel से ${changed} रिकॉर्ड इम्पोर्ट हुए।`);
  }
+ // मुख्य रजिस्टर का माह बदलने पर Excel Import/Export का माह भी同步 रखें।
+ document.addEventListener('change',e=>{
+   if(e.target?.id==='selectedMonth' && $('iexMonth')) $('iexMonth').value=e.target.value;
+   if(e.target?.id==='iexMonth' && $('selectedMonth')) {
+     $('selectedMonth').value=e.target.value;
+     if(typeof renderRegister==='function')renderRegister();
+   }
+ });
  document.addEventListener('DOMContentLoaded',()=>setTimeout(addPanel,500));
  const oldRoute=window.setupUIRoute;
  if(typeof oldRoute==='function'&&!oldRoute.__excelCentreWrapped){const wrapped=function(){const out=oldRoute.apply(this,arguments);setTimeout(addPanel,150);return out;};wrapped.__excelCentreWrapped=true;window.setupUIRoute=wrapped;}
