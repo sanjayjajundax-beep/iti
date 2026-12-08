@@ -8862,52 +8862,208 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('.saved-result-
 </script>
 
 
-<style id="instructor-evaluation-step-ui">
-/* अनुदेशक मूल्यांकन: एक समय में एक ही कार्य दिखे */
-#evaluationQuickNav{display:flex;gap:9px;flex-wrap:wrap;padding:12px;margin:0 0 14px;background:#eef5ff;border:1px solid #cbdcf5;border-radius:14px;position:sticky;top:104px;z-index:30;box-shadow:0 3px 12px rgba(15,23,42,.07)}
-#evaluationQuickNav .eval-nav-btn{border:1px solid #cbd5e1;background:#fff;color:#1e3a8a;border-radius:10px;padding:10px 14px;font-weight:800;min-height:44px;cursor:pointer}
-#evaluationQuickNav .eval-nav-btn.active{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
-#evaluationQuickNav .eval-nav-hint{width:100%;font-size:.82rem;color:#475569;margin:0 2px}
-#instTabEvaluation .eval-step-panel{display:none!important}
-#instTabEvaluation .eval-step-panel.eval-step-active{display:block!important}
-#instTabEvaluation .controls-card.eval-step-panel.eval-step-active{display:flex!important}
-@media(max-width:700px){#evaluationQuickNav{top:88px;padding:8px;gap:6px}#evaluationQuickNav .eval-nav-btn{flex:1 1 46%;font-size:.9rem;padding:9px 7px}}
-</style>
-<script id="instructor-evaluation-step-ui-script">
-(function(){
- const $=id=>document.getElementById(id);
- function setup(){
-  const host=$('instTabEvaluation'); if(!host) return;
-  const weekly=$('weeklyRecordCheckPanel'), monthly=$('monthlyRecordSummaryPanel');
-  const marks=host.querySelector('.monthly-eval-scroll');
-  const controls=host.querySelector(':scope > .controls-card');
-  const max=host.querySelector(':scope > .max-marks-banner');
-  if(!weekly||!monthly||!marks||!controls||!max) return;
-  let nav=$('evaluationQuickNav');
-  if(!nav){
-   nav=document.createElement('nav'); nav.id='evaluationQuickNav'; nav.setAttribute('aria-label','मूल्यांकन कार्य चुनें');
-   nav.innerHTML='<p class="eval-nav-hint">नीचे अपना काम चुनें। एक समय में केवल उसी काम की स्क्रीन खुलेगी।</p><button type="button" class="eval-nav-btn active" data-step="marks">1. मासिक टेस्ट अंक</button><button type="button" class="eval-nav-btn" data-step="weekly">2. साप्ताहिक रिकॉर्ड चेकिंग</button><button type="button" class="eval-nav-btn" data-step="monthly">3. मासिक रिकॉर्ड रिपोर्ट</button>';
-   host.insertBefore(nav,controls);
-  }
-  const panels={marks:[controls,max,marks],weekly:[weekly],monthly:[monthly]};
-  Object.values(panels).flat().forEach(el=>el.classList.add('eval-step-panel'));
-  function activate(step){
-   Object.entries(panels).forEach(([key,els])=>els.forEach(el=>el.classList.toggle('eval-step-active',key===step)));
-   nav.querySelectorAll('[data-step]').forEach(btn=>{const active=btn.dataset.step===step;btn.classList.toggle('active',active);btn.setAttribute('aria-pressed',active?'true':'false');});
-   try{sessionStorage.setItem('iti_eval_active_step',step)}catch(e){}
-  }
-  if(!nav.dataset.ready){
-   nav.addEventListener('click',e=>{const b=e.target.closest('[data-step]');if(b)activate(b.dataset.step)});
-   nav.dataset.ready='1';
-  }
-  let current='marks';try{const saved=sessionStorage.getItem('iti_eval_active_step');if(saved&&panels[saved])current=saved}catch(e){}
-  activate(current);
+<style id="complete-interface-redesign-v2">
+/* Complete visual refresh — presentation only; existing portal logic and IDs remain intact */
+:root{
+ --primary:#183b56;--primary-accent:#247c83;--secondary:#258b83;--admin:#6546a5;
+ --bg-canvas:#f3f6f8;--surface:#ffffff;--text-main:#172b3a;--text-muted:#667987;
+ --border-color:#dce5e9;--success:#23856d;--danger:#c65353;--warning:#b77b28;
+ --radius-lg:20px;--radius-md:13px;--shadow-sm:0 2px 10px rgba(25,55,70,.055);
+ --shadow-md:0 8px 24px rgba(25,55,70,.085);--shadow-xl:0 18px 50px rgba(25,55,70,.14);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;background:var(--bg-canvas)}
+body{font-family:'Hind','Plus Jakarta Sans',sans-serif!important;background:#f3f6f8!important;color:#203442!important;font-size:15px;line-height:1.55}
+button,input,select,textarea{font-family:inherit!important}
+button{cursor:pointer;touch-action:manipulation;transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease}
+button:active{transform:translateY(1px)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #8cc9ca!important;outline-offset:2px}
+header{
+ background:#fff!important;color:#203442!important;padding:12px clamp(14px,3vw,34px)!important;
+ min-height:76px;border-bottom:1px solid #e4ebee;box-shadow:0 3px 18px rgba(27,56,70,.055)!important;
+ position:sticky!important;top:0;z-index:1000;flex-wrap:wrap
+}
+.brand-box{gap:13px!important}
+.brand-logo-icon{width:46px!important;height:46px!important;border-radius:15px!important;background:#e8f3f2!important;color:#247c83!important;backdrop-filter:none!important}
+.brand-text h1{color:#183b56!important;font-size:1.08rem!important;font-weight:800!important;letter-spacing:0!important}
+.brand-text p{color:#6d8792!important;font-size:.78rem!important}
+.header-actions{gap:9px!important}
+.user-status-pill{background:#eef5f5!important;color:#285b60!important;border:1px solid #dcebea;padding:7px 12px!important}
+.btn-admin-portal{background:#f4effb!important;color:#684a9c!important;border:1px solid #e5dcf2!important}
+.btn-admin-portal:hover{background:#684a9c!important;color:#fff!important}
+.btn-logout{background:#fff1f0!important;color:#b54d4d!important;border:1px solid #f2d7d5!important;padding:7px 13px!important}
+.main-container{max-width:1440px!important;margin:24px auto!important;padding:0 clamp(12px,2.2vw,28px)!important}
+section{scroll-margin-top:100px}
+.hidden{display:none!important}
+.glass-card,.controls-card,.scorecard-box,.exam-panel,.exam-modal-card,.modal-content,.sup-panel,.exam-card{
+ background:#fff!important;border:1px solid #e2eaed!important;border-radius:19px!important;
+ box-shadow:var(--shadow-sm)!important
+}
+.glass-card{padding:clamp(18px,2.5vw,30px)!important}
+.glass-card:hover{transform:none!important}
+.glass-card::before{height:4px!important;background:linear-gradient(90deg,#247c83,#8fc5bd)!important}
+.form-title{color:#183b56!important;font-size:1.55rem!important;font-weight:800!important}
+.form-subtitle{color:#71838d!important;font-size:.94rem!important}
+.card-header-icon{width:58px!important;height:58px!important;border-radius:18px!important;background:#eaf4f3!important;color:#247c83!important;font-size:1.55rem!important}
+.login-wrapper{max-width:540px!important;margin:clamp(28px,6vh,70px) auto!important;padding:0 12px}
+.login-wrapper .glass-card{padding:clamp(24px,4vw,42px)!important;border-radius:24px!important;box-shadow:0 18px 55px rgba(25,55,70,.09)!important}
+.login-developer-credit{color:#54747d!important;border-color:#e6edef!important;font-size:.88rem!important;margin-top:28px!important}
+.input-group{margin-bottom:17px!important}
+.input-group label,.exam-field label{display:block;color:#405866!important;font-size:.9rem!important;font-weight:700!important;margin-bottom:7px!important}
+input,select,textarea,.input-group input,.input-group select,.input-group textarea,.exam-field input,.exam-field select,.exam-field textarea{
+ background:#fbfcfd!important;color:#203442!important;border:1px solid #d8e3e7!important;border-radius:12px!important;
+ min-height:46px;padding:11px 13px!important;box-shadow:none!important
+}
+input:hover,select:hover,textarea:hover{border-color:#a9c4c8!important}
+input:focus,select:focus,textarea:focus{border-color:#388d8e!important;background:#fff!important;box-shadow:0 0 0 3px rgba(56,141,142,.10)!important;outline:0!important}
+textarea{min-height:100px}
+.btn-submit,.app-btn,.exam-action,.inst-tab-btn,.stud-nav-btn,.sup-nav-btn,.role-side-btn,.student-mobile-grid button{
+ border-radius:12px!important;font-weight:700!important;box-shadow:none!important
+}
+.btn-submit{min-height:50px!important;font-size:1rem!important}
+.btn-inst-submit,.app-btn-primary,.exam-primary{background:#247c83!important;color:#fff!important}
+.btn-stud-submit,.app-btn-success,.exam-green{background:#27866f!important;color:#fff!important}
+.app-btn-secondary,.exam-grey{background:#edf2f4!important;color:#415967!important;border:1px solid #dce5e9!important}
+.app-btn-dark{background:#294353!important;color:#fff!important}
+.app-btn-warning{background:#b77b28!important;color:#fff!important}
+.app-btn-danger,.exam-red{background:#c65353!important;color:#fff!important}
+.app-btn-excel{background:#26795f!important;color:#fff!important}
+.app-btn-pdf{background:#a64c61!important;color:#fff!important}
+.app-btn-purple{background:#6b55a0!important;color:#fff!important}
+.app-btn:hover,.btn-submit:hover,.exam-action:hover{filter:brightness(.96);box-shadow:0 5px 13px rgba(25,55,70,.12)!important}
+.app-btn{padding:10px 15px!important;min-height:42px!important;font-size:.88rem!important}
+.controls-card{padding:16px 19px!important;margin-bottom:16px!important;gap:12px!important}
+.controls-left,.controls-right{gap:9px!important}
+.badge-trade,.badge-type,.badge-college,.lock-indicator{
+ border-radius:9px!important;padding:6px 10px!important;font-size:.79rem!important;border:1px solid transparent
+}
+.badge-college{background:#f0ebf8!important;color:#654b91!important;border-color:#e4dcf0!important}
+.badge-trade{background:#e9f3f3!important;color:#286b70!important;border-color:#d5e9e7!important}
+.badge-type{background:#fbf3e5!important;color:#93651f!important;border-color:#f1e3c7!important}
+.lock-open{background:#eaf5ef!important;color:#287451!important;border-color:#d7ebdf!important}
+.lock-active{background:#fff0ef!important;color:#ad4a4a!important;border-color:#f1d8d5!important}
+.max-marks-banner{background:#f8fbfc!important;border:1px solid #dce8eb!important;border-left:4px solid #368b8d!important;border-radius:14px!important}
+.mm-box{border-radius:9px!important;background:#fff!important;border-color:#dce5e9!important;padding:7px 9px!important}
+.table-shell,.weekly-check-scroll,.monthly-eval-scroll,.annual-attendance-scroll{
+ border:1px solid #dce5e9!important;border-radius:15px!important;background:#fff!important;
+ box-shadow:var(--shadow-sm)!important;overflow:auto!important;max-width:100%;
+}
+table{font-size:.86rem!important;color:#344b58!important;border-collapse:separate!important;border-spacing:0!important}
+th,td{border-color:#e5ecef!important;padding:9px 10px!important}
+thead th,thead tr:first-child th,thead tr:nth-child(2) th{
+ background:#edf4f5!important;color:#34545e!important;font-weight:800!important
+}
+tbody tr:nth-child(even) td{background:#fbfcfd}
+tbody tr:hover td{background:#f1f8f7}
+.col-sticky-roll,.col-sticky-name{background:#fff!important}
+th.col-sticky-roll,th.col-sticky-name{background:#e8f1f2!important}
+.btn-status-toggle{border-radius:9px!important;min-width:32px;min-height:32px;box-shadow:none!important}
+.instructor-tabs{gap:9px!important}
+.inst-tab-btn,.stud-nav-btn,.sup-nav-btn,.role-side-btn{
+ background:#f5f8f9!important;color:#49616d!important;border:1px solid #e1e9ec!important;
+ min-height:45px!important;padding:11px 14px!important
+}
+.inst-tab-btn.active,.stud-nav-btn.active,.sup-nav-btn.active{
+ background:#e8f3f2!important;color:#1f7376!important;border-color:#c9e3df!important;
+ box-shadow:inset 3px 0 #368b8d!important
+}
+.role-sidebar-layout,.sup-layout{gap:14px!important}
+.role-sidebar-layout>.role-sidebar,.sup-layout>.sup-sidebar{
+ background:#fff!important;border:1px solid #e0e8eb!important;border-radius:18px!important;
+ padding:12px!important;box-shadow:var(--shadow-sm)!important;gap:8px!important;
+ flex-wrap:wrap!important;overflow:visible!important
+}
+.role-sidebar>.role-side-heading,.sup-side-heading{
+ color:#315663!important;font-weight:800!important;border:0!important;padding:8px 10px!important;
+ background:#f4f8f8;border-radius:10px;margin:0!important
+}
+.role-sidebar>.role-side-btn,.sup-nav-btn{
+ flex:1 1 180px!important;min-width:150px!important;max-width:none!important;
+ justify-content:flex-start!important;text-align:left!important;white-space:normal!important;
+ min-height:46px!important;padding:10px 13px!important;font-size:.85rem!important;
+}
+.role-sidebar>.role-side-btn.active,.sup-nav-btn.active{background:#e8f3f2!important;color:#1f7376!important;border-color:#c9e3df!important}
+.role-side-btn i,.sup-nav-btn i{width:20px!important;text-align:center}
+.role-dashboard-heading{background:#fff!important;color:#315663!important;border:1px solid #e0e8eb!important;border-radius:14px!important;padding:15px 18px!important}
+.scorecard-box{max-width:1120px!important;padding:clamp(14px,2.5vw,28px)!important;margin:0 auto!important}
+.scorecard-header{border-color:#e3ebee!important}
+.section-bar-title{color:#355965!important;font-weight:800!important}
+.metric-card,.sup-alert-item,.sup-asset-item,.exam-card{
+ background:#f8fbfb!important;border:1px solid #e1eaec!important;border-radius:14px!important
+}
+.metric-card .value,.sup-metric strong{color:#247c83!important}
+.progress-track{background:#e7eff0!important;border-radius:20px!important}
+.progress-bar-fill{border-radius:20px!important}
+.sup-panel{padding:18px!important;margin-bottom:16px!important}
+.sup-panel h3{color:#315663!important}
+.exam-modal{backdrop-filter:blur(7px)!important;background:rgba(19,43,56,.62)!important}
+.exam-modal-card{border-radius:20px!important;padding:clamp(14px,2.5vw,24px)!important}
+.exam-panel{padding:clamp(14px,2vw,22px)!important}
+.exam-q-option{border:1px solid #dce6e9!important;border-radius:12px!important;background:#f8fbfb!important;color:#344b58!important}
+.exam-q-option.selected{background:#e7f3f2!important;border:2px solid #388d8e!important;color:#205e62!important}
+.exam-number{border-radius:9px!important;background:#f5f8f9!important;border-color:#dce6e9!important}
+.exam-number.answered{background:#27866f!important;color:#fff!important}
+.modal-backdrop{background:rgba(22,43,55,.58)!important;backdrop-filter:blur(5px)}
+.modal-content{border-radius:20px!important;padding:22px!important}
+.toast-bubble{background:#244653!important;border:0!important;border-left:4px solid #5ab1a7!important;border-radius:13px!important;box-shadow:var(--shadow-xl)!important}
+footer{background:#183b56!important;color:#c3d3d8!important;border:0!important;padding:20px!important}
+footer strong{color:#fff!important}
+#instructorProfileCard{background:#f1f8f7!important;border:1px solid #d6e9e6!important;border-left:4px solid #368b8d!important;border-radius:16px!important;box-shadow:var(--shadow-sm)!important}
+#studentSection .student-mobile-welcome,#studentSection .student-mobile-summary,
+#studentSection .student-mobile-grid button{border-radius:16px!important;box-shadow:var(--shadow-sm)!important}
+#studentSection .student-mobile-bottom-nav{border:1px solid #dce7e9!important;border-radius:17px!important;box-shadow:0 8px 28px rgba(25,55,70,.16)!important}
+#studentSection .student-mobile-bottom-nav button.active{background:#247c83!important}
+#studentSection .student-mobile-summary{background:#edf7f6!important;border-color:#d5e9e6!important}
+#studentSection .student-mobile-summary strong,#studentSection .student-mobile-summary-icon{color:#247c83!important}
+#studentSection .student-mobile-grid button{border:1px solid #e0e9ec!important}
+.annual-attendance-panel{border:1px solid #e0e9ec!important;border-radius:16px!important;box-shadow:var(--shadow-sm)!important}
+.annual-attendance-head h3{color:#315663!important}
+.annual-attendance-table thead th{background:#edf4f5!important;color:#34545e!important}
+.action-icon{padding:5px!important;border-radius:7px}
+@media(max-width:760px){
+ header{position:relative!important;padding:11px 13px!important;gap:9px!important}
+ .brand-box{width:100%}
+ .header-actions{width:100%;justify-content:flex-start!important}
+ .main-container{margin:14px auto!important;padding:0 10px!important}
+ .login-wrapper{margin:18px auto!important}
+ .role-sidebar-layout>.role-sidebar,.sup-layout>.sup-sidebar{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:7px!important;padding:9px!important;overflow:visible!important
  }
- function boot(){setup();const host=$('instTabEvaluation');if(host&&window.MutationObserver&&!host.dataset.evalObserver){new MutationObserver(()=>setup()).observe(host,{childList:true,subtree:true});host.dataset.evalObserver='1';}}
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
- setTimeout(boot,1200);setTimeout(boot,3000);
-})();
-</script>
-
+ .role-sidebar>.role-side-heading,.sup-side-heading{grid-column:1/-1!important}
+ .role-sidebar>.role-side-btn,.sup-nav-btn{
+  min-width:0!important;width:100%!important;max-width:none!important;
+  min-height:55px!important;padding:8px 9px!important;font-size:.75rem!important;
+  justify-content:flex-start!important;line-height:1.25!important
+ }
+ .role-sidebar>.role-side-btn i,.sup-nav-btn i{width:17px!important;flex:0 0 17px!important}
+ .controls-card{padding:12px!important}
+ .controls-left,.controls-right{width:100%}
+ .controls-right .app-btn{flex:1 1 145px;justify-content:center}
+ .table-shell{max-height:68vh!important}
+ .scorecard-box{padding:10px!important}
+ .sup-panel{padding:13px!important}
+ .modal-content{width:94%!important;padding:16px!important}
+ .toast-bubble{left:12px!important;right:12px!important;bottom:88px!important}
+}
+@media(max-width:420px){
+ .brand-text h1{font-size:.92rem!important}
+ .brand-text p{font-size:.7rem!important}
+ .role-sidebar-layout>.role-sidebar,.sup-layout>.sup-sidebar{grid-template-columns:1fr 1fr!important}
+ .role-sidebar>.role-side-btn,.sup-nav-btn{font-size:.71rem!important}
+ .app-btn{font-size:.78rem!important;padding:9px 10px!important}
+ .metric-card .value{font-size:1.25rem!important}
+}
+@media(min-width:1000px){
+ .role-sidebar-layout>.role-sidebar,.sup-layout>.sup-sidebar{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(185px,1fr))!important}
+ .role-sidebar>.role-side-heading,.sup-side-heading{grid-column:1/-1!important}
+}
+@media print{
+ body{background:#fff!important}
+ header,.role-sidebar,.sup-sidebar,.student-mobile-bottom-nav,footer,.app-btn,.exam-action{display:none!important}
+ .main-container{max-width:none!important;margin:0!important;padding:0!important}
+ .glass-card,.scorecard-box,.table-shell{box-shadow:none!important}
+}
+</style>
 </body>
 </html>
