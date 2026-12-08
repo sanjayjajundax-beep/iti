@@ -2130,7 +2130,7 @@ a{overflow-wrap:anywhere}
 <h3 style="color:var(--admin);"><i class="fa-solid fa-user-tie"></i> कॉलेज अधीक्षक अकाउंट प्रबंधन</h3>
 <button class="app-btn app-btn-secondary" onclick="closeModal('superintendentManagerModal')" type="button">✕</button>
 </div>
-
+<div style="background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;padding:10px 12px;border-radius:8px;font-size:.82rem;margin-bottom:12px;">ध्यान दें: यह मौजूदा पोर्टल के पुराने लॉगिन ढाँचे के अनुरूप प्रारंभिक सुविधा है। अभी पासवर्ड Firebase डेटा में सुरक्षित Authentication के रूप में नहीं हैं। वास्तविक उपयोग से पहले Firebase Authentication और कॉलेज-आधारित Database Rules लागू करना आवश्यक है।</div>
 <form onsubmit="saveSuperintendentAccount(event)">
 <input id="supEditIndex" type="hidden" value=""/>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
@@ -2419,20 +2419,6 @@ a{overflow-wrap:anywhere}
    <button id="examCredSaveBtn" class="exam-action exam-primary exam-admin-only" onclick="saveExamCredential()">लॉगिन आईडी सेव करें</button>
    <button id="examCredCancelEdit" class="exam-action exam-red exam-admin-only" style="display:none" onclick="cancelEditExamCredential()">एडिट रद्द करें</button>
    <div id="examCredentialList" class="exam-admin-only" style="margin-top:12px"></div>
-  </div>
-  <div class="exam-panel exam-admin-only" id="examPaperManagerPanel">
-   <h3 style="color:#1e3a8a">2. अपलोड किए गए परीक्षा पेपर प्रबंधन</h3>
-   <p style="font-size:13px;color:#64748b;margin:4px 0 10px">कॉलेज और ट्रेड चुनकर उस ट्रेड के सभी बनाए गए पेपर देखें। किसी एक या कई पेपर को चुनकर डिलीट कर सकते हैं।</p>
-   <div class="exam-grid">
-    <div class="exam-field"><label>कॉलेज चुनें</label><select id="examPaperCollege"></select></div>
-    <div class="exam-field"><label>ट्रेड चुनें</label><select id="examPaperTrade"></select></div>
-   </div>
-   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">
-    <button type="button" class="exam-action exam-primary" onclick="loadExamPaperList()">पेपर सूची देखें / रीफ्रेश करें</button>
-    <button type="button" class="exam-action exam-red" onclick="deleteSelectedExamPapers()">चुने हुए पेपर डिलीट करें</button>
-   </div>
-   <div id="examPaperList" style="margin-top:10px">कॉलेज और ट्रेड चुनकर पेपर सूची देखें।</div>
-   <p style="font-size:12px;color:#64748b;margin-top:8px">नोट: पेपर डिलीट करने पर उससे जुड़े पुराने विद्यार्थी परिणाम सुरक्षित रहेंगे।</p>
   </div>
   <div class="exam-panel" id="instructorExamCredentialsDashboard" style="border:2px solid #2563eb;background:#eff6ff;margin-bottom:14px">
    <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
@@ -7284,10 +7270,8 @@ function switchStudentSection(sec) {
    const trades=(typeof getTradesList==='function'?getTradesList():[])||[];
    ['examCredCollege','examNewCollege','examResultCollege'].forEach(id=>{const el=$(id);if(el)el.innerHTML=colleges.map(c=>`<option value="${escExam(c.id)}">${escExam(c.name)}</option>`).join('');});
    ['examCredTrade','examNewTrade','examResultTrade'].forEach(id=>{const el=$(id);if(el)el.innerHTML=trades.map(t=>`<option value="${escExam(t)}">${escExam(t)}</option>`).join('');});
-   const paperCollege=$('examPaperCollege');if(paperCollege){const old=paperCollege.value;paperCollege.innerHTML=colleges.map(c=>`<option value="${escExam(c.id)}">${escExam(c.name)}</option>`).join('');if(old&&colleges.some(c=>c.id===old))paperCollege.value=old;}
-   const paperTrade=$('examPaperTrade');if(paperTrade){const old=paperTrade.value;paperTrade.innerHTML=trades.map(t=>`<option value="${escExam(t)}">${escExam(t)}</option>`).join('');if(old&&trades.includes(old))paperTrade.value=old;}
  }
- window.openExamAdmin=async function(){if(currentRole!=='admin'){alert('केवल सुपर एडमिन यह पैनल खोल सकता है।');return;}fillExamSelectors();$('examAdminModal').classList.add('open');$('examAdminModal').querySelectorAll('.exam-panel').forEach(x=>x.style.display='');$('examAdminModal').querySelectorAll('.exam-admin-only').forEach(x=>x.style.display='');$('examNewCollege').disabled=false;$('examNewTrade').disabled=false;await loadExamCredentials();await loadExamPaperList();};
+ window.openExamAdmin=async function(){if(currentRole!=='admin'){alert('केवल सुपर एडमिन यह पैनल खोल सकता है।');return;}fillExamSelectors();$('examAdminModal').classList.add('open');$('examAdminModal').querySelectorAll('.exam-panel').forEach(x=>x.style.display='');$('examAdminModal').querySelectorAll('.exam-admin-only').forEach(x=>x.style.display='');$('examNewCollege').disabled=false;$('examNewTrade').disabled=false;await loadExamCredentials();};
  window.openExamResultsSupervisor=async function(){
    if(currentRole!=='superintendent'&&currentRole!=='groupInstructor'){alert('यह सुविधा केवल ग्रुप इंस्ट्रक्टर और अधीक्षक के लिए है।');return;}
    if(!currentCollegeId){alert('कॉलेज की जानकारी उपलब्ध नहीं है।');return;}
@@ -7409,57 +7393,6 @@ function switchStudentSection(sec) {
    try{await db().ref('exam_portal/credentials/'+key+'/active').set(active);await loadExamCredentials();}
    catch(e){alert('स्थिति नहीं बदली: '+(e.message||e));}
  };
-
- // Admin पेपर सूची: नए और पुराने दोनों Firebase exam paths से पेपर पढ़ें।
- window.loadExamPaperList=async function(){
-   if(currentRole!=='admin'){alert('केवल सुपर एडमिन पेपर प्रबंधन कर सकता है।');return;}
-   const host=$('examPaperList'),college=$('examPaperCollege')?.value,trade=$('examPaperTrade')?.value;
-   if(!host||!college||!trade){if(host)host.textContent='कॉलेज और ट्रेड चुनें।';return;}
-   host.textContent='पेपर सूची लोड हो रही है...';
-   try{
-     const data=await readExamCollection(college,trade);
-     const rows=Object.entries(data).filter(([,x])=>x&&typeof x==='object')
-       .sort((a,b)=>String(b[1].createdAt||'').localeCompare(String(a[1].createdAt||'')));
-     if(!rows.length){host.innerHTML='<p style="padding:12px;color:#64748b">इस ट्रेड में अभी कोई परीक्षा पेपर उपलब्ध नहीं है।</p>';return;}
-     host.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;padding:8px;background:#eff6ff;border-radius:8px;margin-bottom:8px"><b>कुल पेपर: ${rows.length}</b><label style="font-weight:700"><input type="checkbox" id="examPaperSelectAll" onchange="toggleAllExamPaperChecks(this.checked)" style="width:auto;min-height:0;margin-right:6px">सभी चुनें</label></div>`+
-       rows.map(([key,x])=>`<div class="exam-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:7px 0">
-        <label style="display:flex;align-items:flex-start;gap:9px;flex:1;min-width:180px;cursor:pointer">
-         <input type="checkbox" class="exam-paper-check" value="${escExam(key)}" style="width:19px;height:19px;min-height:0;flex:0 0 auto;margin-top:4px">
-         <span><b>${escExam(x.title||'बिना नाम की परीक्षा')}</b><br><small style="color:#64748b">${(Array.isArray(x.questions)?x.questions.length:0)} प्रश्न • ${Number(x.minutes)||30} मिनट • ${escExam(x.createdBy||'अज्ञात')} द्वारा</small></span>
-        </label>
-        <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b style="color:${x.active===false?'#b91c1c':'#15803d'}">${x.active===false?'बंद':'सक्रिय'}</b><button type="button" class="exam-action exam-red" onclick="deleteExamPaper('${escExam(key)}')">यह पेपर डिलीट करें</button></span>
-       </div>`).join('');
-   }catch(e){console.error('Exam paper list failed:',e);host.textContent='पेपर सूची लोड नहीं हुई: '+(e.message||e);}
- };
- window.toggleAllExamPaperChecks=function(checked){
-   document.querySelectorAll('#examPaperList .exam-paper-check').forEach(el=>{el.checked=!!checked;});
- };
- async function removeExamPaperFromAllPaths(college,trade,key){
-   const safeCollege=safeKey(college),safeTrade=safeKey(trade);
-   await Promise.all([
-     db().ref(`portal_data/examPortal/exams/${safeCollege}/${safeTrade}/${key}`).remove(),
-     db().ref(`exam_portal/exams/${safeCollege}/${safeTrade}/${key}`).remove()
-   ]);
- }
- window.deleteExamPaper=async function(key){
-   if(currentRole!=='admin'){alert('केवल सुपर एडमिन पेपर डिलीट कर सकता है।');return;}
-   const college=$('examPaperCollege')?.value,trade=$('examPaperTrade')?.value;
-   if(!college||!trade||!key)return;
-   if(!confirm('क्या आप चुना हुआ परीक्षा पेपर स्थायी रूप से डिलीट करना चाहते हैं? इससे जुड़े पुराने विद्यार्थी परिणाम सुरक्षित रहेंगे।'))return;
-   try{await removeExamPaperFromAllPaths(college,trade,key);await loadExamPaperList();alert('परीक्षा पेपर डिलीट हो गया।');}
-   catch(e){console.error('Exam paper delete failed:',e);alert('पेपर डिलीट नहीं हुआ: '+(e.message||e));}
- };
- window.deleteSelectedExamPapers=async function(){
-   if(currentRole!=='admin'){alert('केवल सुपर एडमिन पेपर डिलीट कर सकता है।');return;}
-   const college=$('examPaperCollege')?.value,trade=$('examPaperTrade')?.value;
-   const keys=Array.from(document.querySelectorAll('#examPaperList .exam-paper-check:checked')).map(el=>el.value);
-   if(!college||!trade){alert('पहले कॉलेज और ट्रेड चुनें।');return;}
-   if(!keys.length){alert('डिलीट करने के लिए कम से कम एक पेपर चुनें।');return;}
-   if(!confirm(`क्या आप ${keys.length} चुने हुए परीक्षा पेपर स्थायी रूप से डिलीट करना चाहते हैं? पुराने विद्यार्थी परिणाम सुरक्षित रहेंगे।`))return;
-   try{await Promise.all(keys.map(key=>removeExamPaperFromAllPaths(college,trade,key)));await loadExamPaperList();alert(`${keys.length} परीक्षा पेपर डिलीट हो गए।`);}
-   catch(e){console.error('Selected exam paper delete failed:',e);alert('चुने हुए पेपर पूरी तरह डिलीट नहीं हो सके: '+(e.message||e)+'। सूची रीफ्रेश करके स्थिति जाँचें।');}
- };
-
  function parsePastedQuestions(text){
    let normalized=String(text||'').replace(/\r/g,'').replace(/[：]/g,':').replace(/[\u00a0\t]+/g,' ').trim();
    if(!normalized)throw new Error('पहले प्रश्न-उत्तर पेस्ट करें।');
@@ -8925,6 +8858,54 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('.saved-result-
  }
  document.addEventListener('DOMContentLoaded',()=>setTimeout(renderInstructorProfile,250));
  window.renderInstructorProfile=renderInstructorProfile;
+})();
+</script>
+
+
+<style id="instructor-evaluation-step-ui">
+/* अनुदेशक मूल्यांकन: एक समय में एक ही कार्य दिखे */
+#evaluationQuickNav{display:flex;gap:9px;flex-wrap:wrap;padding:12px;margin:0 0 14px;background:#eef5ff;border:1px solid #cbdcf5;border-radius:14px;position:sticky;top:104px;z-index:30;box-shadow:0 3px 12px rgba(15,23,42,.07)}
+#evaluationQuickNav .eval-nav-btn{border:1px solid #cbd5e1;background:#fff;color:#1e3a8a;border-radius:10px;padding:10px 14px;font-weight:800;min-height:44px;cursor:pointer}
+#evaluationQuickNav .eval-nav-btn.active{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+#evaluationQuickNav .eval-nav-hint{width:100%;font-size:.82rem;color:#475569;margin:0 2px}
+#instTabEvaluation .eval-step-panel{display:none!important}
+#instTabEvaluation .eval-step-panel.eval-step-active{display:block!important}
+#instTabEvaluation .controls-card.eval-step-panel.eval-step-active{display:flex!important}
+@media(max-width:700px){#evaluationQuickNav{top:88px;padding:8px;gap:6px}#evaluationQuickNav .eval-nav-btn{flex:1 1 46%;font-size:.9rem;padding:9px 7px}}
+</style>
+<script id="instructor-evaluation-step-ui-script">
+(function(){
+ const $=id=>document.getElementById(id);
+ function setup(){
+  const host=$('instTabEvaluation'); if(!host) return;
+  const weekly=$('weeklyRecordCheckPanel'), monthly=$('monthlyRecordSummaryPanel');
+  const marks=host.querySelector('.monthly-eval-scroll');
+  const controls=host.querySelector(':scope > .controls-card');
+  const max=host.querySelector(':scope > .max-marks-banner');
+  if(!weekly||!monthly||!marks||!controls||!max) return;
+  let nav=$('evaluationQuickNav');
+  if(!nav){
+   nav=document.createElement('nav'); nav.id='evaluationQuickNav'; nav.setAttribute('aria-label','मूल्यांकन कार्य चुनें');
+   nav.innerHTML='<p class="eval-nav-hint">नीचे अपना काम चुनें। एक समय में केवल उसी काम की स्क्रीन खुलेगी।</p><button type="button" class="eval-nav-btn active" data-step="marks">1. मासिक टेस्ट अंक</button><button type="button" class="eval-nav-btn" data-step="weekly">2. साप्ताहिक रिकॉर्ड चेकिंग</button><button type="button" class="eval-nav-btn" data-step="monthly">3. मासिक रिकॉर्ड रिपोर्ट</button>';
+   host.insertBefore(nav,controls);
+  }
+  const panels={marks:[controls,max,marks],weekly:[weekly],monthly:[monthly]};
+  Object.values(panels).flat().forEach(el=>el.classList.add('eval-step-panel'));
+  function activate(step){
+   Object.entries(panels).forEach(([key,els])=>els.forEach(el=>el.classList.toggle('eval-step-active',key===step)));
+   nav.querySelectorAll('[data-step]').forEach(btn=>{const active=btn.dataset.step===step;btn.classList.toggle('active',active);btn.setAttribute('aria-pressed',active?'true':'false');});
+   try{sessionStorage.setItem('iti_eval_active_step',step)}catch(e){}
+  }
+  if(!nav.dataset.ready){
+   nav.addEventListener('click',e=>{const b=e.target.closest('[data-step]');if(b)activate(b.dataset.step)});
+   nav.dataset.ready='1';
+  }
+  let current='marks';try{const saved=sessionStorage.getItem('iti_eval_active_step');if(saved&&panels[saved])current=saved}catch(e){}
+  activate(current);
+ }
+ function boot(){setup();const host=$('instTabEvaluation');if(host&&window.MutationObserver&&!host.dataset.evalObserver){new MutationObserver(()=>setup()).observe(host,{childList:true,subtree:true});host.dataset.evalObserver='1';}}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+ setTimeout(boot,1200);setTimeout(boot,3000);
 })();
 </script>
 
