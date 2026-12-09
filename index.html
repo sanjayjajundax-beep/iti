@@ -7713,10 +7713,33 @@ function switchStudentSection(sec) {
    try{
      const snap=await db().ref('exam_portal/credentials').once('value');
      const all=snap.val()||{};
-     const matches=Object.values(all).filter(x=>x&&x.active!==false&&String(x.collegeId||'')===String(currentCollegeId)&&String(x.trade||'').trim().toLowerCase()===String(currentTrade).trim().toLowerCase());
-     const html=matches.length?matches.map(x=>`<div style="background:#fff;border:1px solid #bfdbfe;border-radius:10px;padding:12px;margin:8px 0"><div style="font-weight:800;color:#1e3a8a;margin-bottom:8px">${escExam(x.trade)} — ${escExam(getCollegeName(x.collegeId))}</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px"><div><small style="color:#64748b">Exam ID</small><div style="font-size:17px;font-weight:800;word-break:break-all">${escExam(x.id)}</div></div><div><small style="color:#64748b">Password</small><div style="font-size:17px;font-weight:800;word-break:break-all">${escExam(x.pass)}</div></div></div></div>`).join(''):'<p style="color:#64748b">आपके कॉलेज और ट्रेड के लिए अभी एडमिन ने कोई सक्रिय परीक्षा लॉगिन ID / Password नहीं बनाया है।</p>';
+     const matches=Object.entries(all).filter(([key,x])=>x&&x.active!==false&&String(x.collegeId||'')===String(currentCollegeId)&&String(x.trade||'').trim().toLowerCase()===String(currentTrade).trim().toLowerCase());
+     const html=matches.length?matches.map(([key,x])=>`<div style="background:#fff;border:1px solid #bfdbfe;border-radius:10px;padding:12px;margin:8px 0"><div style="font-weight:800;color:#1e3a8a;margin-bottom:8px">${escExam(x.trade)} — ${escExam(getCollegeName(x.collegeId))}</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px"><div><small style="color:#64748b">Exam ID</small><div style="font-size:17px;font-weight:800;word-break:break-all">${escExam(x.id)}</div></div><div><small style="color:#64748b">Password</small><div style="font-size:17px;font-weight:800;word-break:break-all">${escExam(x.pass)}</div></div></div><div style="margin-top:10px"><button type="button" class="exam-action exam-primary" onclick="openInstructorExamCredentialEdit('${key}')">Exam ID / Password बदलें</button></div><div id="instructorExamCredentialEdit_${key}" style="display:none;margin-top:10px;padding:10px;background:#f8fafc;border-radius:8px"><div class="exam-grid"><div class="exam-field"><label>नई Exam ID</label><input id="instructorExamId_${key}" value="${escExam(x.id)}" autocomplete="off"></div><div class="exam-field"><label>नया Password</label><input id="instructorExamPass_${key}" value="${escExam(x.pass)}" autocomplete="new-password"></div></div><button type="button" class="exam-action exam-green" onclick="saveInstructorExamCredential('${key}')">बदलाव सेव करें</button> <button type="button" class="exam-action exam-grey" onclick="document.getElementById('instructorExamCredentialEdit_${key}').style.display='none'">रद्द करें</button></div></div>`).join(''):'<p style="color:#64748b">आपके कॉलेज और ट्रेड के लिए अभी एडमिन ने कोई सक्रिय परीक्षा लॉगिन ID / Password नहीं बनाया है।</p>';
      hosts.forEach(host=>host.innerHTML=html);
    }catch(e){console.error('Instructor exam credentials load failed:',e);hosts.forEach(host=>host.textContent='परीक्षा लॉगिन जानकारी लोड नहीं हुई: '+(e.message||e));}
+ };
+ window.openInstructorExamCredentialEdit=function(key){
+   if(currentRole!=='instructor'){alert('यह सुविधा केवल अनुदेशक के लिए है।');return;}
+   const box=$('instructorExamCredentialEdit_'+key);if(box)box.style.display='block';
+ };
+ window.saveInstructorExamCredential=async function(key){
+   if(currentRole!=='instructor'||!currentCollegeId||!currentTrade){alert('केवल लॉगिन किए हुए अनुदेशक अपने ट्रेड की लॉगिन जानकारी बदल सकते हैं।');return;}
+   const idEl=$('instructorExamId_'+key),passEl=$('instructorExamPass_'+key);
+   const id=idEl?.value.trim(),pass=passEl?.value.trim();
+   if(!id||!pass){alert('Exam ID और Password दोनों भरें।');return;}
+   try{
+     const base=db().ref('exam_portal/credentials'),snap=await base.child(key).once('value'),record=snap.val();
+     if(!record||record.active===false){alert('यह परीक्षा लॉगिन उपलब्ध या सक्रिय नहीं है। सूची रीफ्रेश करें।');await loadInstructorExamCredentials();return;}
+     if(String(record.collegeId||'')!==String(currentCollegeId)||String(record.trade||'').trim().toLowerCase()!==String(currentTrade).trim().toLowerCase()){
+       alert('आप केवल अपने वर्तमान कॉलेज और ट्रेड की परीक्षा लॉगिन जानकारी बदल सकते हैं।');return;
+     }
+     const allSnap=await base.once('value'),all=allSnap.val()||{};
+     const duplicate=Object.entries(all).some(([otherKey,x])=>otherKey!==key&&x&&String(x.id||'').trim().toLowerCase()===id.toLowerCase());
+     if(duplicate){alert('यह Exam ID पहले से उपयोग में है। कृपया दूसरी यूनिक ID रखें।');return;}
+     await base.child(key).update({id,pass,updatedAt:new Date().toISOString(),updatedByRole:'instructor'});
+     alert('आपके ट्रेड की Exam ID और Password सफलतापूर्वक बदल दिए गए हैं।');
+     await loadInstructorExamCredentials();
+   }catch(e){console.error('Instructor exam credential update failed:',e);alert('Exam ID / Password अपडेट नहीं हुए: '+(e.message||e));}
  };
  // परीक्षा परिणाम: श्रेणी -> परीक्षा -> विद्यार्थियों की सूची
   const examResultState={college:'',trade:'',exams:{},groups:{},selectedCategory:''};
