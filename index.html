@@ -7527,8 +7527,7 @@ function switchStudentSection(sec) {
    const q=examQuestions[examOrder[examIndex]];$('examQuestionProgress').textContent=`प्रश्न ${examIndex+1} / ${examQuestions.length}`;
    $('examTakeQuestionText').textContent=q.q;$('examOptions').innerHTML='';
    const alreadyLocked=examAnswers[examIndex]!==null;
-   q.a.forEach((v,i)=>{const b=document.createElement('button');b.className='exam-q-option'+(examAnswers[examIndex]===i?' selected':'');b.textContent=`${'ABCD'[i]||i+1}. ${v}`;b.disabled=alreadyLocked;b.title=alreadyLocked?'इस प्रश्न का उत्तर लॉक हो चुका है':'';b.onclick=()=>{if(examAnswers[examIndex]!==null)return;examAnswers[examIndex]=i;drawExamQuestion();};$('examOptions').appendChild(b);});
-   if(alreadyLocked){const note=document.createElement('div');note.style.cssText='padding:9px 12px;background:#ecfdf5;color:#166534;border:1px solid #bbf7d0;border-radius:8px;font-weight:700;margin-top:8px';note.textContent='✓ आपका उत्तर लॉक हो गया है। इसे बदला नहीं जा सकता।';$('examOptions').appendChild(note);}
+   q.a.forEach((v,i)=>{const b=document.createElement('button');b.className='exam-q-option'+(examAnswers[examIndex]===i?' selected':'');b.textContent=`${'ABCD'[i]||i+1}. ${v}`;b.disabled=alreadyLocked;b.title='';b.onclick=()=>{if(examAnswers[examIndex]!==null)return;examAnswers[examIndex]=i;drawExamQuestion();};$('examOptions').appendChild(b);});
    examQuestions.forEach((_,i)=>{const b=$('examNum'+i);b.classList.toggle('answered',examAnswers[i]!==null);b.classList.toggle('current',i===examIndex);});
    const done=examAnswers.filter(x=>x!==null).length;$('examSolved').textContent=done;$('examRemaining').textContent=examQuestions.length-done;
    saveExamDraft();
