@@ -1387,7 +1387,7 @@ a{overflow-wrap:anywhere}
 </div>
 <section id="annualAttendanceColorPanel" class="annual-attendance-panel hidden" aria-label="वार्षिक कलर अटेंडेंस चार्ट">
   <div class="annual-attendance-head">
-    <div><h3><i class="fa-solid fa-calendar-days"></i> वार्षिक उपस्थिति कलर चार्ट</h3><p>हर महीने A = सामान्य उपस्थिति, T = थ्योरी के मासिक टेस्ट अंक, P = प्रैक्टिकल के मासिक टेस्ट अंक। T/P का प्रतिशत प्राप्तांक और पूर्णांक के कुल योग से बनेगा।</p></div>
+    <div><h3><i class="fa-solid fa-calendar-days"></i> वार्षिक उपस्थिति कलर चार्ट</h3><p>हर महीने A = सामान्य उपस्थिति, T = थ्योरी और P = प्रैक्टिकल। प्रत्येक महीने का रंग सत्र प्रारंभ से उस महीने तक के संचित प्रतिशत के आधार पर बनेगा। T/P में प्राप्तांक और पूर्णांक जोड़कर प्रतिशत निकलेगा।</p></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <button type="button" class="app-btn app-btn-pdf" onclick="exportAnnualAttendanceColorChartPDF()"><i class="fa-solid fa-file-pdf"></i> PDF में सेव करें</button>
       <button type="button" class="app-btn app-btn-secondary" onclick="renderAnnualAttendanceColorChart()"><i class="fa-solid fa-rotate"></i> रिफ्रेश</button>
@@ -4516,14 +4516,26 @@ function renderAnnualAttendanceColorChart() {
                 }
                 return {present,total,pct:total?(present/total)*100:null,dates};
             };
+            // प्रत्येक महीने के सेल में सत्र प्रारंभ से उस महीने तक का संचित प्रतिशत दिखाएँ।
+            // A में उपस्थित/कुल दर्ज दिन जोड़े जाते हैं; T/P में प्राप्तांक/पूर्णांक जोड़े जाते हैं।
+            const getCumulativeStats = (student, monthIndex, kind) => {
+                let present=0, total=0; const dates=[];
+                for (let i=0; i<=monthIndex; i++) {
+                    const part=getStats(student, months[i], kind);
+                    present += Number(part.present)||0;
+                    total += Number(part.total)||0;
+                    if (Array.isArray(part.dates)) dates.push(...part.dates);
+                }
+                return {present,total,pct:total?(present/total)*100:null,dates};
+            };
             head.innerHTML = `<tr><th rowspan="2" class="annual-roll">रोल</th><th rowspan="2" class="annual-student-name">विद्यार्थी का नाम</th>${months.map(m=>{const [y,n]=m.split('-').map(Number);return `<th colspan="3">${monthNames[n-1]} ${y}</th>`;}).join('')}</tr><tr>${months.map(()=>'<th>A</th><th>T</th><th>P</th>').join('')}</tr>`;
             if (!students.length) { body.innerHTML=`<tr><td colspan="${2+months.length*3}">इस ट्रेड में विद्यार्थी उपलब्ध नहीं हैं।</td></tr>`; return; }
             body.innerHTML = students.map(st=>{
                 const roll=String(st.roll).trim(); let cells='';
-                months.forEach(month=>['A','T','P'].forEach(kind=>{
-                    const stats=getStats(st,month,kind),color=classify(stats.pct),pct=stats.pct===null?'रिकॉर्ड उपलब्ध नहीं':`${stats.pct.toFixed(1)}%`;
+                months.forEach((month,monthIndex)=>['A','T','P'].forEach(kind=>{
+                    const stats=getCumulativeStats(st,monthIndex,kind),color=classify(stats.pct),pct=stats.pct===null?'रिकॉर्ड उपलब्ध नहीं':`${stats.pct.toFixed(1)}%`;
                     const key=`${roll}|${month}|${kind}`;detailRows[key]={student:st,month,kind,...stats};
-                    cells+=`<td><button type="button" class="annual-attendance-cell cell-${color}" ${stats.pct===null?'disabled':''} aria-label="${esc(st.name)} ${month} ${kind} ${pct}" title="${kind}: ${pct} — विवरण देखने के लिए क्लिक करें" onclick="showAnnualAttendanceDetail('${encodeURIComponent(key)}')">${stats.pct===null?'':Math.round(stats.pct)}</button></td>`;
+                    cells+=`<td><button type="button" class="annual-attendance-cell cell-${color}" ${stats.pct===null?'disabled':''} aria-label="${esc(st.name)} ${month} ${kind} संचित ${pct}" title="${kind} संचित: ${pct} — सत्र प्रारंभ से ${monthNames[Number(month.split('-')[1])-1]} तक" onclick="showAnnualAttendanceDetail('${encodeURIComponent(key)}')">${stats.pct===null?'':Math.round(stats.pct)}</button></td>`;
                 }));
                 return `<tr><td class="annual-roll">${esc(roll)}</td><td class="annual-student-name">${esc(st.name)}</td>${cells}</tr>`;
             }).join('');
