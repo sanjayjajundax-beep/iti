@@ -2461,6 +2461,7 @@ D) लखनऊ
 
 2. ..."></textarea></div>
    <div style="font-size:12px;color:#64748b">हर प्रश्न के विकल्प अलग पंक्ति में A), B), C), D) या A. B. C. D. लिखें। सही उत्तर: उत्तर: B / Ans: B लिखें।</div>
+   <div style="margin:12px 0;padding:12px;border:1px dashed #93c5fd;border-radius:10px;background:#f8fbff"><b style="color:#1e40af">🖼️ प्रश्न के साथ फोटो / डायग्राम जोड़ें</b><div style="font-size:12px;color:#64748b;margin-top:4px">पहले “प्रश्न जाँचें” दबाएँ। फिर जिस प्रश्न के साथ फोटो लगाना है, उसी प्रश्न के नीचे फोटो चुनें।</div><div id="examQuestionImageControls" style="margin-top:10px"></div></div>
    <button type="button" class="exam-action exam-grey" onclick="previewPastedExam()">प्रश्न जाँचें</button>
    <button type="button" class="exam-action exam-green" onclick="createExamFromAdmin()">परीक्षा और प्रश्न सेव करें</button>
    <div id="examImportStatus" style="margin-top:8px;font-weight:700"></div>
@@ -7468,15 +7469,38 @@ function switchStudentSection(sec) {
    if(!parsed.length)throw new Error('कोई पूरा प्रश्न नहीं मिला। प्रत्येक प्रश्न को Q1. या 1. से शुरू करें, विकल्प A) से D) अलग पंक्तियों में लिखें और सही उत्तर: A लिखें।');
    return parsed;
  }
+ let examQuestionImages={};
  function validateExamQuestions(qs,defaultMarks=1){
    if(!Array.isArray(qs)||!qs.length)throw new Error('कम से कम एक प्रश्न आवश्यक है।');
-   return qs.map((q,i)=>{if(!q.q||!Array.isArray(q.a)||q.a.length<2||!Number.isInteger(Number(q.c))||Number(q.c)<0||Number(q.c)>=q.a.length)throw new Error(`प्रश्न ${i+1} का फॉर्मेट गलत है।`);return{q:String(q.q),a:q.a.map(String),c:Number(q.c),marks:Math.max(.5,Number(q.marks)||defaultMarks)};});
+   return qs.map((q,i)=>{if(!q.q||!Array.isArray(q.a)||q.a.length<2||!Number.isInteger(Number(q.c))||Number(q.c)<0||Number(q.c)>=q.a.length)throw new Error(`प्रश्न ${i+1} का फॉर्मेट गलत है।`);return{q:String(q.q),a:q.a.map(String),c:Number(q.c),marks:Math.max(.5,Number(q.marks)||defaultMarks),...(q.image?{image:String(q.image)}:{})};});
  }
+ function renderExamQuestionImageControls(qs){
+   const host=$('examQuestionImageControls');if(!host)return;
+   host.innerHTML=qs.map((q,i)=>`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:9px 0;border-top:1px solid #dbeafe"><div style="flex:1;min-width:180px"><b>प्रश्न ${i+1}:</b> ${escExam(q.q)}</div><label class="exam-action exam-primary" style="margin:0;cursor:pointer">${examQuestionImages[i]?'फोटो बदलें':'फोटो जोड़ें'}<input type="file" accept="image/*" style="display:none" onchange="handleExamQuestionImage(${i},this)"></label>${examQuestionImages[i]?`<img src="${examQuestionImages[i]}" alt="प्रश्न ${i+1} फोटो" style="width:72px;height:56px;object-fit:contain;border:1px solid #cbd5e1;border-radius:6px;background:white"><button type="button" class="exam-action exam-red" style="margin:0" onclick="removeExamQuestionImage(${i})">हटाएँ</button>`:''}</div>`).join('');
+ }
+ window.handleExamQuestionImage=async function(index,input){
+   const file=input.files&&input.files[0];if(!file)return;
+   if(!file.type.startsWith('image/')){alert('कृपया JPG, PNG या WebP इमेज चुनें।');input.value='';return;}
+   if(file.size>6*1024*1024){alert('मूल फोटो 6 MB से छोटी चुनें।');input.value='';return;}
+   try{
+     const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('फोटो पढ़ी नहीं जा सकी।'));reader.readAsDataURL(file);});
+     const img=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('फोटो खुल नहीं सकी।'));im.src=data;});
+     const scale=Math.min(1,1200/Math.max(img.width,img.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+     canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+     let quality=.82,compressed=canvas.toDataURL('image/jpeg',quality);while(compressed.length>520000&&quality>.42){quality-=.08;compressed=canvas.toDataURL('image/jpeg',quality);}
+     if(compressed.length>650000)throw new Error('फोटो बहुत बड़ी है। कृपया छोटी/कम रिजॉल्यूशन वाली फोटो चुनें।');
+     examQuestionImages[index]=compressed;
+     const qs=parsePastedQuestions($('examQuestionText').value);renderExamQuestionImageControls(qs);
+   }catch(e){alert('फोटो जोड़ने में समस्या: '+e.message);}
+   input.value='';
+ };
+ window.removeExamQuestionImage=function(index){delete examQuestionImages[index];const qs=parsePastedQuestions($('examQuestionText').value);renderExamQuestionImageControls(qs);};
  window.previewPastedExam=function(){
    const status=$('examImportStatus');
    try{
      const qs=validateExamQuestions(parsePastedQuestions($('examQuestionText').value),Number($('examNewMarks').value)||1);
      const total=qs.reduce((a,q)=>a+q.marks,0);
+     renderExamQuestionImageControls(qs);
      status.style.color='#15803d';
      status.innerHTML=`<b>${qs.length} प्रश्न पहचाने गए। कुल पूर्णांक: ${total}</b><div style="margin-top:7px;font-weight:400;color:#334155">${qs.slice(0,3).map((q,i)=>`<div style="padding:5px 0;border-top:1px solid #dbeafe">${i+1}. ${escExam(q.q)} <small>(${q.a.length} विकल्प)</small></div>`).join('')}${qs.length>3?`<small>और ${qs.length-3} प्रश्न...</small>`:''}</div>`;
    }catch(e){status.style.color='#b91c1c';status.textContent='त्रुटि: '+e.message;}
@@ -7490,6 +7514,7 @@ function switchStudentSection(sec) {
     if(!collegeId||!trade||!title)throw new Error('कॉलेज, ट्रेड और परीक्षा का नाम भरें।');
     let qs=validateExamQuestions(parsePastedQuestions($('examQuestionText').value),defaultMarks);
     const limit=Math.max(0,parseInt($('examNewQuestionLimit').value)||0);if(limit)qs=qs.slice(0,limit);if(!qs.length)throw new Error('चुनी गई प्रश्न संख्या के अनुसार प्रश्न उपलब्ध नहीं हैं।');
+    qs=qs.map((q,i)=>examQuestionImages[i]?{...q,image:examQuestionImages[i]}:q);
     const saveBtn=document.querySelector('#examAdminModal button[onclick="createExamFromAdmin()"]');
     if(saveBtn){saveBtn.disabled=true;saveBtn.dataset.oldText=saveBtn.textContent;saveBtn.textContent='सेव हो रहा है...';}
     $('examImportStatus').style.color='#1d4ed8';
@@ -7500,7 +7525,7 @@ function switchStudentSection(sec) {
       await ref.set(examRecord);
       $('examImportStatus').style.color='#15803d';
       $('examImportStatus').textContent=`सफलता: ${qs.length} प्रश्न और ${qs.reduce((a,q)=>a+q.marks,0)} कुल अंक Firebase में सेव हुए।`;
-      $('examNewTitle').value='';$('examQuestionText').value='';$('examNewQuestionLimit').value='';
+      $('examNewTitle').value='';$('examQuestionText').value='';$('examNewQuestionLimit').value='';examQuestionImages={};$('examQuestionImageControls').innerHTML='';
       // परीक्षा सेव हो चुकी है; परिणाम सूची refresh की विफलता को save failure न बताएं।
       if(currentRole==='instructor'){
         try{await loadInstructorExamResults();}
@@ -7559,6 +7584,9 @@ function switchStudentSection(sec) {
  function drawExamQuestion(){
    const q=examQuestions[examOrder[examIndex]];$('examQuestionProgress').textContent=`प्रश्न ${examIndex+1} / ${examQuestions.length}`;
    $('examTakeQuestionText').textContent=q.q;$('examOptions').innerHTML='';
+   let questionImage=$('examQuestionImageDisplay');
+   if(!questionImage){questionImage=document.createElement('div');questionImage.id='examQuestionImageDisplay';questionImage.style.cssText='margin:10px 0;text-align:center';$('examTakeQuestionText').insertAdjacentElement('afterend',questionImage);}
+   questionImage.innerHTML=q.image?`<img src="${q.image}" alt="प्रश्न से संबंधित चित्र" style="max-width:100%;max-height:320px;object-fit:contain;border:1px solid #dbeafe;border-radius:10px;padding:4px;background:#fff">`:'';
    const alreadyLocked=examAnswers[examIndex]!==null;
    q.a.forEach((v,i)=>{const b=document.createElement('button');b.className='exam-q-option'+(examAnswers[examIndex]===i?' selected':'');b.textContent=`${'ABCD'[i]||i+1}. ${v}`;b.disabled=alreadyLocked;b.title='';b.onclick=()=>{if(examAnswers[examIndex]!==null)return;examAnswers[examIndex]=i;drawExamQuestion();};$('examOptions').appendChild(b);});
    examQuestions.forEach((_,i)=>{const b=$('examNum'+i);b.classList.toggle('answered',examAnswers[i]!==null);b.classList.toggle('current',i===examIndex);});
