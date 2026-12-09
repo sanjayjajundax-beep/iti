@@ -800,7 +800,7 @@
 .exam-primary{background:#1d4ed8;color:white}.exam-green{background:#059669;color:white}.exam-red{background:#dc2626;color:white}.exam-grey{background:#475569;color:white}
 #examStudentSection{display:none}.exam-question-layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:14px}
 .exam-q-option{display:block;width:100%;text-align:left;padding:13px;border:1px solid #cbd5e1;border-radius:9px;background:#f8fafc;margin:8px 0;cursor:pointer}
-.exam-q-option.selected{background:#dbeafe;border:2px solid #2563eb;color:#1e3a8a;font-weight:700}
+.exam-q-option.selected{background:#dbeafe;border:2px solid #2563eb;color:#1e3a8a;font-weight:700}.exam-q-option:disabled{opacity:1;cursor:not-allowed}.exam-q-option:disabled:not(.selected){background:#f1f5f9;color:#94a3b8}
 .exam-number-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.exam-number{padding:9px 4px;border:1px solid #cbd5e1;border-radius:6px;background:white;font-weight:700}
 .exam-number.answered{background:#16a34a;color:white}.exam-number.current{outline:3px solid #60a5fa}
 @media(max-width:760px){.exam-question-layout{grid-template-columns:1fr}.exam-modal-card{padding:13px}.exam-number-grid{grid-template-columns:repeat(6,1fr)}}
@@ -7248,6 +7248,18 @@ function switchStudentSection(sec) {
  let examQuestions=[], examOrder=[], examAnswers=[], examIndex=0, examTimer=null, examSeconds=0, activeExam=null, examAttemptBusy=false, editingExamCredentialKey=null;
  const db=()=>firebase.database();
  const safeKey=v=>String(v||'').replace(/[.#$/\[\]]/g,'_');
+ // विद्यार्थी की परीक्षा प्रगति इसी ब्राउज़र में सुरक्षित रखें ताकि बिजली/कंप्यूटर बंद होने पर वहीं से जारी हो।
+ const examDraftKey=()=>`iti_exam_draft_v1_${safeKey(currentCollegeId)}_${safeKey(currentTrade)}_${safeKey(activeExam?.id)}_${safeKey(activeExam?.roll)}`;
+ function saveExamDraft(){
+   if(!activeExam||!examQuestions.length||examAttemptBusy)return;
+   try{
+     const key=examDraftKey(),old=JSON.parse(localStorage.getItem(key)||'null');
+     const expiresAt=old?.expiresAt||Date.now()+Math.max(0,examSeconds)*1000;
+     localStorage.setItem(key,JSON.stringify({name:activeExam.studentName,roll:activeExam.roll,examId:activeExam.id,
+       questionCount:examQuestions.length,questionOrder:examOrder,answers:examAnswers,currentIndex:examIndex,expiresAt,savedAt:Date.now()}));
+   }catch(e){console.warn('Exam progress could not be saved locally:',e);}
+ }
+ function clearExamDraft(){try{if(activeExam)localStorage.removeItem(examDraftKey());}catch(e){}}
  const escExam=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  // मुख्य पोर्टल पहले से portal_data path पर डेटा सेव करता है। परीक्षा रिकॉर्ड भी
  // उसी अधिकृत डेटा शाखा में सेव होंगे; पुराने exam_portal रिकॉर्ड पढ़ने का fallback रहेगा।
@@ -7487,23 +7499,41 @@ function switchStudentSection(sec) {
    const old=await db().ref(`exam_results/${safeKey(currentCollegeId)}/${safeKey(currentTrade)}/${key}`).orderByChild('roll').equalTo(roll).once('value');
    if(old.exists()){alert('इस रोल नंबर से यह परीक्षा पहले ही दी जा चुकी है।');return;}
    activeExam.id=key;activeExam.studentName=name;activeExam.roll=roll;
-   examQuestions=validateExamQuestions(activeExam.questions);examOrder=Array.from({length:examQuestions.length},(_,i)=>i).sort(()=>Math.random()-.5);
-   examAnswers=Array(examQuestions.length).fill(null);examIndex=0;examSeconds=(Number(activeExam.minutes)||30)*60;examAttemptBusy=false;
+   examQuestions=validateExamQuestions(activeExam.questions);
+   const duration=(Number(activeExam.minutes)||30)*60;
+   let draft=null;try{draft=JSON.parse(localStorage.getItem(examDraftKey())||'null');}catch(e){draft=null;}
+   const validOrder=Array.isArray(draft?.questionOrder)&&draft.questionOrder.length===examQuestions.length&&new Set(draft.questionOrder).size===examQuestions.length&&draft.questionOrder.every(n=>Number.isInteger(n)&&n>=0&&n<examQuestions.length);
+   const validAnswers=Array.isArray(draft?.answers)&&draft.answers.length===examQuestions.length&&draft.answers.every(v=>v===null||(Number.isInteger(v)&&v>=0&&v<4));
+   const canResume=!!draft&&String(draft.roll)===String(roll)&&String(draft.name||'').trim().toLowerCase()===name.trim().toLowerCase()&&String(draft.examId)===String(key)&&draft.questionCount===examQuestions.length&&validOrder&&validAnswers&&Number(draft.expiresAt)>Date.now();
+   if(canResume){
+     examOrder=draft.questionOrder.slice();examAnswers=draft.answers.slice();
+     examIndex=Math.max(0,Math.min(examQuestions.length-1,Number(draft.currentIndex)||0));
+     examSeconds=Math.max(1,Math.ceil((Number(draft.expiresAt)-Date.now())/1000));
+   }else{
+     if(draft)try{localStorage.removeItem(examDraftKey());}catch(e){}
+     examOrder=Array.from({length:examQuestions.length},(_,i)=>i).sort(()=>Math.random()-.5);
+     examAnswers=Array(examQuestions.length).fill(null);examIndex=0;examSeconds=duration;
+   }
+   examAttemptBusy=false;
    $('examStudentHome').style.display='none';$('examTakePanel').style.display='block';$('examTakeTitle').textContent=activeExam.title;
    $('examCandidateBadge').textContent=`${name} | रोल नंबर: ${roll} | ${currentTrade}`;
    $('examQuestionNav').innerHTML=examQuestions.map((_,i)=>`<button class="exam-number" id="examNum${i}" onclick="examGo(${i})">${i+1}</button>`).join('');
-   drawExamQuestion();if(examTimer)clearInterval(examTimer);updateExamTimer();
+   drawExamQuestion();if(examTimer)clearInterval(examTimer);updateExamTimer();saveExamDraft();
+   if(canResume)alert('आपकी पिछली परीक्षा प्रगति मिल गई है। परीक्षा उसी प्रश्न से जारी की जा रही है।');
    examTimer=setInterval(()=>{examSeconds--;updateExamTimer();if(examSeconds<=0){clearInterval(examTimer);alert('परीक्षा का समय समाप्त!');submitExamAttempt(false);}},1000);
  };
  function updateExamTimer(){const m=Math.floor(Math.max(0,examSeconds)/60),s=Math.max(0,examSeconds)%60;$('examTimer').textContent=`${m}:${String(s).padStart(2,'0')}`;}
  function drawExamQuestion(){
    const q=examQuestions[examOrder[examIndex]];$('examQuestionProgress').textContent=`प्रश्न ${examIndex+1} / ${examQuestions.length}`;
    $('examTakeQuestionText').textContent=q.q;$('examOptions').innerHTML='';
-   q.a.forEach((v,i)=>{const b=document.createElement('button');b.className='exam-q-option'+(examAnswers[examIndex]===i?' selected':'');b.textContent=`${'ABCD'[i]||i+1}. ${v}`;b.onclick=()=>{examAnswers[examIndex]=i;drawExamQuestion();};$('examOptions').appendChild(b);});
+   const alreadyLocked=examAnswers[examIndex]!==null;
+   q.a.forEach((v,i)=>{const b=document.createElement('button');b.className='exam-q-option'+(examAnswers[examIndex]===i?' selected':'');b.textContent=`${'ABCD'[i]||i+1}. ${v}`;b.disabled=alreadyLocked;b.title=alreadyLocked?'इस प्रश्न का उत्तर लॉक हो चुका है':'';b.onclick=()=>{if(examAnswers[examIndex]!==null)return;examAnswers[examIndex]=i;drawExamQuestion();};$('examOptions').appendChild(b);});
+   if(alreadyLocked){const note=document.createElement('div');note.style.cssText='padding:9px 12px;background:#ecfdf5;color:#166534;border:1px solid #bbf7d0;border-radius:8px;font-weight:700;margin-top:8px';note.textContent='✓ आपका उत्तर लॉक हो गया है। इसे बदला नहीं जा सकता।';$('examOptions').appendChild(note);}
    examQuestions.forEach((_,i)=>{const b=$('examNum'+i);b.classList.toggle('answered',examAnswers[i]!==null);b.classList.toggle('current',i===examIndex);});
    const done=examAnswers.filter(x=>x!==null).length;$('examSolved').textContent=done;$('examRemaining').textContent=examQuestions.length-done;
+   saveExamDraft();
  }
- window.examGo=i=>{examIndex=i;drawExamQuestion();};window.examPrev=()=>{if(examIndex>0){examIndex--;drawExamQuestion();}};
+ window.examGo=i=>{if(i<0||i>=examQuestions.length)return;examIndex=i;drawExamQuestion();};window.examPrev=()=>{if(examIndex>0){examIndex--;drawExamQuestion();}};
  window.examNext=()=>{if(examIndex<examQuestions.length-1){examIndex++;drawExamQuestion();}else submitExamAttempt(true);};
 
  // सेव किए गए परीक्षा परिणाम को बाद में Firebase से दोबारा बनाकर PDF/Print करने का फ़ंक्शन।
@@ -7672,6 +7702,7 @@ function switchStudentSection(sec) {
     const paperSnapshot={collegeId:currentCollegeId,trade:currentTrade,examId:activeExam.id,title:activeExam.title,createdBy:activeExam.createdBy||'Admin',questions:examQuestions.map(q=>({q:q.q,a:q.a.slice(),c:q.c,marks:q.marks}))};
     await db().ref(`exam_paper_snapshots/${safeKey(currentCollegeId)}/${safeKey(currentTrade)}/${activeExam.id}`).transaction(existing=>existing||paperSnapshot);
     const ref=db().ref(`exam_results/${safeKey(currentCollegeId)}/${safeKey(currentTrade)}/${activeExam.id}`).push();await ref.set(savedRecord);
+    clearExamDraft();
     $('examTakePanel').style.display='none';$('examStudentResult').style.display='block';
     $('examStudentResult').innerHTML=`<h2 style="text-align:center;color:#1e3a8a">परीक्षा परिणाम</h2><h3>${escExam(record.examTitle)}</h3><p><b>विद्यार्थी:</b> ${escExam(record.name)} | <b>रोल:</b> ${escExam(record.roll)}</p><div class="exam-grid"><div class="exam-card">प्राप्तांक <h2>${record.score}/${record.maximum}</h2></div><div class="exam-card">प्रतिशत <h2>${percent}%</h2></div><div class="exam-card">सही / गलत <h2>${correct} / ${wrong}</h2></div></div><p style="margin-top:12px;text-align:center;color:#64748b;font-weight:700">आपकी परीक्षा सफलतापूर्वक सबमिट हो गई है।</p>`;
    }catch(e){alert('परीक्षा परिणाम सेव नहीं हो सका: '+e.message);examAttemptBusy=false;}
@@ -8714,7 +8745,12 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('.saved-result-
    else makeBook(monthlyRows(period),'मासिक अंक',`Monthly_Marks_${currentTrade}_${period}.xlsx`);
    $('iexStatus').textContent='पोर्टल में सुरक्षित रिकॉर्ड की Excel फाइल तैयार हो गई।';
  }
- function headerIndex(headers,aliases){for(let i=0;i<headers.length;i++){const h=safe(headers[i]);if(aliases.some(a=>h===safe(a)))return i;}return -1;}
+ function headerIndex(headers,aliases){
+   const key=v=>safe(v).replace(/pal$/,'');
+   const wanted=aliases.map(key);
+   for(let i=0;i<headers.length;i++){const h=key(headers[i]);if(wanted.some(a=>a&&h===a))return i;}
+   return -1;
+ }
  function val(row,index){return index<0?'':row[index]??'';}
  function attendanceStatus(v){const x=safe(v);if(!x)return '';if(['p','present','presented','उपस्थित','हाजिर'].includes(x))return 'P';if(['a','absent','अनुपस्थित','गैरहाजिर'].includes(x))return 'A';if(['l','leave','छुट्टी','अवकाश'].includes(x))return 'L';return null;}
  function weeklyStatus(v){const x=String(v??'').trim();if(!x)return '';const k=safe(x);if(['regular','regularcheck','नियमितचेक','नियमित'].includes(k))return 'नियमित चेक';if(['irregular','अनियमित'].includes(k))return 'अनियमित';if(['pending','जांचलंबित','जाँचलंबित','लंबित'].includes(k))return 'जांच लंबित';if(['na','notapplicable','लागूनहीं'].includes(k))return 'लागू नहीं';return null;}
@@ -8728,7 +8764,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('.saved-result-
     if(rollI<0)throw new Error('रोल नंबर वाला कॉलम नहीं मिला। कृपया पोर्टल का टेम्पलेट इस्तेमाल करें।');
     const rollMap=getRollMap(),errors=[],valid=[],kind=getKind();
     if(kind==='attendance'){
-      const dateI=headerIndex(headers,['दिनांक','तारीख','date']),morningI=headerIndex(headers,['सुबह सत्र','सुबह','morning','morning session','m']),eveningI=headerIndex(headers,['शाम सत्र','शाम','evening','evening session','e']),singleStatusI=headerIndex(headers,['स्थिति','हाजिरी','attendance','status']),sessionI=headerIndex(headers,['सत्र','session']);
+      const dateI=headerIndex(headers,['दिनांक','तारीख','date']),morningI=headerIndex(headers,['सुबह सत्र','सुबह सत्र (P/A/L)','सुबह (P/A/L)','सुबह','morning','morning session','morning session (P/A/L)','m']),eveningI=headerIndex(headers,['शाम सत्र','शाम सत्र (P/A/L)','शाम (P/A/L)','शाम','evening','evening session','evening session (P/A/L)','e']),singleStatusI=headerIndex(headers,['स्थिति','हाजिरी','attendance','status']),sessionI=headerIndex(headers,['सत्र','session']);
       if(dateI<0)throw new Error('उपस्थिति शीट में दिनांक कॉलम अनिवार्य है।');
       if(morningI<0&&eveningI<0&&singleStatusI<0)throw new Error('सुबह सत्र या शाम सत्र का कॉलम नहीं मिला।');
       data.forEach((r,n)=>{const roll=String(val(r,rollI)).trim(),st=rollMap.get(roll),date=normDate(val(r,dateI));if(!st){errors.push(`पंक्ति ${n+2}: रोल नंबर ${roll||'(खाली)'} इस ट्रेड में नहीं मिला।`);return;}if(!date){errors.push(`पंक्ति ${n+2}: दिनांक गलत है।`);return;}
