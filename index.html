@@ -4455,6 +4455,26 @@ function renderAnnualAttendanceColorChart() {
             while (cursor <= last && months.length < 18) { months.push(`${cursor.getFullYear()}-${String(cursor.getMonth()+1).padStart(2,'0')}`); cursor.setMonth(cursor.getMonth()+1); }
             if (!months.length) return;
             const monthNames = ['जनवरी','फरवरी','मार्च','अप्रैल','मई','जून','जुलाई','अगस्त','सितंबर','अक्टूबर','नवंबर','दिसंबर'];
+            // केवल सत्र प्रारंभ से उस अंतिम महीने तक कॉलम दिखाएँ जिसमें वास्तव में
+            // कम-से-कम एक विद्यार्थी का Attendance या Theory/Practical डेटा दर्ज है।
+            const recordsForChart = appData.records?.[currentCollegeId]?.[currentTrade] || {};
+            const evaluationsForChart = appData.evaluations?.[currentCollegeId]?.[currentTrade] || {};
+            const monthHasEnteredData = month => {
+                const attendanceMonth = recordsForChart[month] || {};
+                const hasAttendance = Object.values(attendanceMonth).some(row => row && typeof row === 'object' && Object.values(row).some(v => ['P','A','L'].includes(String(v).trim().toUpperCase())));
+                const evaluationMonth = evaluationsForChart[month] || {};
+                const hasMarks = Object.values(evaluationMonth).some(ev => ev && typeof ev === 'object' && ['tt','tp','wcs','ed','es'].some(k => ev[k] !== '' && ev[k] !== undefined && ev[k] !== null && Number.isFinite(Number(ev[k]))));
+                return hasAttendance || hasMarks;
+            };
+            let lastFilledMonthIndex = -1;
+            months.forEach((month, index) => { if (monthHasEnteredData(month)) lastFilledMonthIndex = index; });
+            if (lastFilledMonthIndex < 0) {
+                head.innerHTML = '<tr><th>रोल</th><th>विद्यार्थी का नाम</th><th>अभी कोई डेटा दर्ज नहीं है</th></tr>';
+                body.innerHTML = `<tr><td colspan="3">सत्र के किसी भी महीने में उपस्थिति या टेस्ट अंक दर्ज नहीं हैं। डेटा दर्ज होने पर कलर चार्ट दिखाई देगा।</td></tr>`;
+                window.__annualAttendanceDetailRows = {};
+                return;
+            }
+            months.splice(lastFilledMonthIndex + 1);
             const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
             const classify = pct => pct === null ? 'grey' : pct < 40 ? 'red' : pct < 60 ? 'yellow' : pct < 80 ? 'orange' : 'green';
             const records = appData.records?.[currentCollegeId]?.[currentTrade] || {};
