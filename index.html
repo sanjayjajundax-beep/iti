@@ -2448,6 +2448,8 @@ a{overflow-wrap:anywhere}
     <div class="exam-field exam-admin-only"><label>कॉलेज</label><select id="examNewCollege"></select></div>
     <div class="exam-field exam-admin-only"><label>ट्रेड</label><select id="examNewTrade"></select></div>
     <div class="exam-field"><label>परीक्षा का नाम</label><input id="examNewTitle" placeholder="जैसे Achievement Test 1"></div>
+    <div class="exam-field"><label>📁 परीक्षा का फोल्डर चुनें</label><select id="examNewFolder"><option value="builtin:Achievement Test">Achievement Test</option><option value="builtin:Monthly Test">Monthly Test</option><option value="builtin:Unit Test">Unit Test</option><option value="builtin:Weekly Test">Weekly Test</option><option value="builtin:Practical Test">Practical Test</option><option value="builtin:Theory Test">Theory Test</option><option value="builtin:Mock Test">Mock Test</option></select></div>
+    <div class="exam-field"><label>नया फोल्डर बनाएँ</label><div style="display:flex;gap:6px"><input id="examNewFolderName" placeholder="फोल्डर का नाम" style="min-width:0;flex:1"><button type="button" class="exam-action exam-primary" style="margin:0;white-space:nowrap" onclick="createExamFolder()">+ बनाएँ</button></div></div>
     <div class="exam-field"><label>समय (मिनट)</label><input id="examNewMinutes" type="number" min="1" value="30"></div>
     <div class="exam-field"><label>कुल प्रश्न (वैकल्पिक)</label><input id="examNewQuestionLimit" type="number" min="1" placeholder="सभी प्रश्न"></div>
     <div class="exam-field"><label>प्रति प्रश्न अंक</label><input id="examNewMarks" type="number" min="0.5" step="0.5" value="1"></div>
@@ -2464,16 +2466,7 @@ D) लखनऊ
    <div style="margin:12px 0;padding:12px;border:1px dashed #93c5fd;border-radius:10px;background:#f8fbff"><b style="color:#1e40af">🖼️ प्रश्न के साथ फोटो / डायग्राम जोड़ें</b><div style="font-size:12px;color:#64748b;margin-top:4px">पहले “प्रश्न जाँचें” दबाएँ। फिर जिस प्रश्न के साथ फोटो लगाना है, उसी प्रश्न के नीचे फोटो चुनें।</div><div id="examQuestionImageControls" style="margin-top:10px"></div></div>
    <button type="button" class="exam-action exam-grey" onclick="previewPastedExam()">प्रश्न जाँचें</button>
    <button type="button" class="exam-action exam-green" onclick="createExamFromAdmin()">परीक्षा और प्रश्न सेव करें</button>
-   <button type="button" id="examCancelPaperEdit" class="exam-action exam-red" style="display:none" onclick="cancelEditExamPaper()">एडिट रद्द करें</button>
    <div id="examImportStatus" style="margin-top:8px;font-weight:700"></div>
-  </div>
-  <div class="exam-panel exam-admin-only" id="examPaperManagementPanel" style="border:2px solid #b91c1c;background:#fffafa">
-   <h3 style="color:#991b1b">🗂️ पेपर और ट्रेड फोल्डर प्रबंधन (केवल Admin)</h3>
-   <p style="font-size:12px;color:#64748b">किसी भी कॉलेज/ट्रेड के पेपर एडिट या स्थायी रूप से डिलीट करें। ट्रेड फोल्डर हटाने पर उसके सभी पेपर, परिणाम और पेपर स्नैपशॉट Firebase से हटेंगे।</p>
-   <div class="exam-grid"><div class="exam-field"><label>कॉलेज चुनें</label><select id="examManageCollege"></select></div><div class="exam-field"><label>ट्रेड फोल्डर चुनें</label><select id="examManageTrade"></select></div></div>
-   <div class="exam-grid" style="margin-top:8px"><div class="exam-field"><label>फोल्डर का नया ट्रेड नाम</label><select id="examManageRenameTrade"></select></div><div class="exam-field" style="align-self:end"><button type="button" class="exam-action exam-primary" onclick="renameExamTradeFolder()">फोल्डर एडिट / दूसरे ट्रेड में स्थानांतरित करें</button></div></div>
-   <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button type="button" class="exam-action exam-primary" onclick="loadExamManagement()">पेपर सूची दिखाएँ</button><button type="button" class="exam-action exam-red" style="background:#991b1b" onclick="deleteExamTradeFolder()">पूरा ट्रेड पेपर फोल्डर डिलीट करें</button></div>
-   <div id="examManagementStatus" style="font-size:13px;margin:8px 0"></div><div id="examManagementList"></div>
   </div>
   <div class="exam-panel" id="examResultsPanel">
    <h3>विद्यार्थियों के परीक्षा परिणाम</h3>
@@ -7307,6 +7300,39 @@ function switchStudentSection(sec) {
  // मुख्य पोर्टल पहले से portal_data path पर डेटा सेव करता है। परीक्षा रिकॉर्ड भी
  // उसी अधिकृत डेटा शाखा में सेव होंगे; पुराने exam_portal रिकॉर्ड पढ़ने का fallback रहेगा।
  const examPath=(college,trade)=>`portal_data/examPortal/exams/${safeKey(college)}/${safeKey(trade)}`;
+ const examFolderPath=(college,trade)=>`portal_data/examPortal/folders/${safeKey(college)}/${safeKey(trade)}`;
+ const builtInExamFolders=['Achievement Test','Monthly Test','Unit Test','Weekly Test','Practical Test','Theory Test','Mock Test'];
+ window.loadExamFolderOptions=async function(preferredValue=''){
+   const select=$('examNewFolder');if(!select)return;
+   const college=currentRole==='instructor'?currentCollegeId:$('examNewCollege')?.value;
+   const trade=currentRole==='instructor'?currentTrade:$('examNewTrade')?.value;
+   const previous=preferredValue||select.value;
+   select.innerHTML=builtInExamFolders.map(n=>`<option value="builtin:${escExam(n)}">${escExam(n)}</option>`).join('');
+   if(!college||!trade)return;
+   try{
+     const snap=await db().ref(examFolderPath(college,trade)).once('value');
+     const folders=snap.val()||{};
+     Object.entries(folders).filter(([,f])=>f&&f.active!==false).forEach(([id,f])=>{
+       select.insertAdjacentHTML('beforeend',`<option value="custom:${escExam(id)}">${escExam(f.name||'नया फोल्डर')}</option>`);
+     });
+     if([...select.options].some(o=>o.value===previous))select.value=previous;
+   }catch(e){console.warn('Exam folders could not be loaded:',e);}
+ };
+ window.createExamFolder=async function(){
+   try{
+     if(!['admin','instructor'].includes(currentRole))throw new Error('फोल्डर बनाने की अनुमति नहीं है।');
+     const name=$('examNewFolderName').value.trim();
+     const college=currentRole==='instructor'?currentCollegeId:$('examNewCollege').value;
+     const trade=currentRole==='instructor'?currentTrade:$('examNewTrade').value;
+     if(!name||!college||!trade)throw new Error('फोल्डर का नाम, कॉलेज और ट्रेड चुनें।');
+     const base=db().ref(examFolderPath(college,trade));
+     const snap=await base.once('value'),all=snap.val()||{};
+     if(Object.values(all).some(f=>f&&String(f.name||'').trim().toLowerCase()===name.toLowerCase()))throw new Error('इस नाम का फोल्डर पहले से मौजूद है।');
+     const ref=base.push();await ref.set({name,active:true,createdAt:new Date().toISOString(),createdByRole:currentRole});
+     $('examNewFolderName').value='';await loadExamFolderOptions('custom:'+ref.key);
+     $('examImportStatus').style.color='#15803d';$('examImportStatus').textContent=`“${name}” फोल्डर बन गया। अब इसमें परीक्षा सेव कर सकते हैं।`;
+   }catch(e){alert('फोल्डर नहीं बन पाया: '+(e.message||e));}
+ };
  async function readExamCollection(college,trade){
    const currentSnap=await db().ref(examPath(college,trade)).once('value');
    let legacyData={};
@@ -7324,11 +7350,10 @@ function switchStudentSection(sec) {
    const colleges=(typeof getCollegesList==='function'?getCollegesList():[])||[];
    const trades=(typeof getTradesList==='function'?getTradesList():[])||[];
    ['examCredCollege','examNewCollege','examResultCollege'].forEach(id=>{const el=$(id);if(el)el.innerHTML=colleges.map(c=>`<option value="${escExam(c.id)}">${escExam(c.name)}</option>`).join('');});
-   ['examCredTrade','examNewTrade','examResultTrade','examManageTrade'].forEach(id=>{const el=$(id);if(el)el.innerHTML=trades.map(t=>`<option value="${escExam(t)}">${escExam(t)}</option>`).join('');});
-   const renameTrade=$('examManageRenameTrade');if(renameTrade)renameTrade.innerHTML=trades.map(t=>`<option value="${escExam(t)}">${escExam(t)}</option>`).join('');
-   const manageCollege=$('examManageCollege');if(manageCollege)manageCollege.innerHTML=colleges.map(c=>`<option value="${escExam(c.id)}">${escExam(c.name)}</option>`).join('');
+   ['examCredTrade','examNewTrade','examResultTrade'].forEach(id=>{const el=$(id);if(el)el.innerHTML=trades.map(t=>`<option value="${escExam(t)}">${escExam(t)}</option>`).join('');});
+   ['examNewCollege','examNewTrade'].forEach(id=>{const el=$(id);if(el)el.onchange=()=>loadExamFolderOptions();});
  }
- window.openExamAdmin=async function(){if(currentRole!=='admin'){alert('केवल सुपर एडमिन यह पैनल खोल सकता है।');return;}fillExamSelectors();$('examAdminModal').classList.add('open');$('examAdminModal').querySelectorAll('.exam-panel').forEach(x=>x.style.display='');$('examAdminModal').querySelectorAll('.exam-admin-only').forEach(x=>x.style.display='');$('examNewCollege').disabled=false;$('examNewTrade').disabled=false;await loadExamCredentials();const m=$('examPaperManagementPanel');if(m)m.style.display='block';try{await loadExamManagement();}catch(e){console.warn('Exam management initial load failed',e);}};
+ window.openExamAdmin=async function(){if(currentRole!=='admin'){alert('केवल सुपर एडमिन यह पैनल खोल सकता है।');return;}fillExamSelectors();$('examAdminModal').classList.add('open');$('examAdminModal').querySelectorAll('.exam-panel').forEach(x=>x.style.display='');$('examAdminModal').querySelectorAll('.exam-admin-only').forEach(x=>x.style.display='');$('examNewCollege').disabled=false;$('examNewTrade').disabled=false;await loadExamFolderOptions();await loadExamCredentials();};
  window.openExamResultsSupervisor=async function(){
    if(currentRole!=='superintendent'&&currentRole!=='groupInstructor'){alert('यह सुविधा केवल ग्रुप इंस्ट्रक्टर और अधीक्षक के लिए है।');return;}
    if(!currentCollegeId){alert('कॉलेज की जानकारी उपलब्ध नहीं है।');return;}
@@ -7371,9 +7396,10 @@ function switchStudentSection(sec) {
        $('commonExamTradeSelect').onchange=async e=>{
          currentTrade=e.target.value;$('examNewTrade').value=currentTrade;
          $('examImportStatus').textContent=`${currentTrade} ट्रेड के लिए परीक्षा तैयार करें।`;
-         await loadInstructorExamCredentials();await loadInstructorExamResults();
+         await loadExamFolderOptions();await loadInstructorExamCredentials();await loadInstructorExamResults();
        };
      }else if(picker)picker.remove();
+     await loadExamFolderOptions();
      const status=$('examImportStatus');if(status)status.textContent=`${currentTrade} ट्रेड का परीक्षा पैनल तैयार है। प्रश्न कॉपी-पेस्ट करके जाँचें।`;
      await loadInstructorExamCredentials();await loadInstructorExamResults();
    }catch(e){console.error('Instructor exam panel error:',e);const status=$('examImportStatus');if(status)status.textContent='पैनल खोलने में समस्या: '+e.message;else alert('परीक्षा पैनल नहीं खुला: '+e.message);}
@@ -7516,13 +7542,15 @@ function switchStudentSection(sec) {
      status.innerHTML=`<b>${qs.length} प्रश्न पहचाने गए। कुल पूर्णांक: ${total}</b><div style="margin-top:7px;font-weight:400;color:#334155">${qs.slice(0,3).map((q,i)=>`<div style="padding:5px 0;border-top:1px solid #dbeafe">${i+1}. ${escExam(q.q)} <small>(${q.a.length} विकल्प)</small></div>`).join('')}${qs.length>3?`<small>और ${qs.length-3} प्रश्न...</small>`:''}</div>`;
    }catch(e){status.style.color='#b91c1c';status.textContent='त्रुटि: '+e.message;}
  };
- let editingExamPaper=null;
  window.createExamFromAdmin=async function(){
    try{
     if(!['instructor','admin'].includes(currentRole))throw new Error('केवल अनुदेशक या सुपर एडमिन परीक्षा बना सकता है।');
     if(typeof firebase==='undefined'||!firebase.apps||!firebase.apps.length||!firebase.database)throw new Error('Firebase कनेक्शन तैयार नहीं है। पेज रीफ्रेश करके दोबारा प्रयास करें।');
     const collegeId=currentRole==='instructor'?currentCollegeId:$('examNewCollege').value,trade=currentRole==='instructor'?currentTrade:$('examNewTrade').value;
     const title=$('examNewTitle').value.trim(),minutes=Math.max(1,Number($('examNewMinutes').value)||30),defaultMarks=Math.max(.5,Number($('examNewMarks').value)||1);
+    const folderValue=$('examNewFolder')?.value||'builtin:अन्य परीक्षा';
+    const folderId=folderValue.startsWith('custom:')?folderValue.slice(7):folderValue;
+    const folderName=folderValue.startsWith('custom:')?($('examNewFolder').selectedOptions[0]?.textContent||'अन्य परीक्षा'):folderValue.slice(8);
     if(!collegeId||!trade||!title)throw new Error('कॉलेज, ट्रेड और परीक्षा का नाम भरें।');
     let qs=validateExamQuestions(parsePastedQuestions($('examQuestionText').value),defaultMarks);
     const limit=Math.max(0,parseInt($('examNewQuestionLimit').value)||0);if(limit)qs=qs.slice(0,limit);if(!qs.length)throw new Error('चुनी गई प्रश्न संख्या के अनुसार प्रश्न उपलब्ध नहीं हैं।');
@@ -7532,15 +7560,12 @@ function switchStudentSection(sec) {
     $('examImportStatus').style.color='#1d4ed8';
     $('examImportStatus').textContent=`${qs.length} प्रश्न तैयार हैं। Firebase में सेव किया जा रहा है...`;
     try{
-      const ref=editingExamPaper?db().ref(`${examPath(collegeId,trade)}/${editingExamPaper.id}`):db().ref(examPath(collegeId,trade)).push();
-      const examRecord={...(editingExamPaper?.record||{}),title,minutes,questions:qs,active:true,createdAt:editingExamPaper?.record?.createdAt||new Date().toISOString(),createdBy:editingExamPaper?.record?.createdBy||(currentRole==='instructor'?(loggedInInstructor?.name||'instructor'):'admin'),createdByRole:editingExamPaper?.record?.createdByRole||currentRole,createdById:editingExamPaper?.record?.createdById||(currentRole==='instructor'?(loggedInInstructor?.id||''):'admin'),...(editingExamPaper?{updatedAt:new Date().toISOString()}:{})};
+      const ref=db().ref(examPath(collegeId,trade)).push();
+      const examRecord={title,folderId,folderName,minutes,questions:qs,active:true,createdAt:new Date().toISOString(),createdBy:currentRole==='instructor'?(loggedInInstructor?.name||'instructor'):'admin',createdByRole:currentRole,createdById:currentRole==='instructor'?(loggedInInstructor?.id||''):'admin'};
       await ref.set(examRecord);
-      const wasEditing=!!editingExamPaper;editingExamPaper=null;
-      const cancelEdit=$('examCancelPaperEdit');if(cancelEdit)cancelEdit.style.display='none';
-      const saveLabel=document.querySelector('#examAdminModal button[onclick="createExamFromAdmin()"]');if(saveLabel)saveLabel.textContent='परीक्षा और प्रश्न सेव करें';
       $('examImportStatus').style.color='#15803d';
-      $('examImportStatus').textContent=`${wasEditing?'अपडेट सफल':'सफलता'}: ${qs.length} प्रश्न और ${qs.reduce((a,q)=>a+q.marks,0)} कुल अंक Firebase में ${wasEditing?'अपडेट':'सेव'} हुए।`;
-      $('examNewTitle').value='';$('examQuestionText').value='';$('examNewQuestionLimit').value='';examQuestionImages={};$('examQuestionImageControls').innerHTML='';if(currentRole==='admin'&&$('examManagementList')){try{await loadExamManagement();}catch(refreshError){console.warn('Exam management refresh failed',refreshError);}}
+      $('examImportStatus').textContent=`सफलता: ${qs.length} प्रश्न और ${qs.reduce((a,q)=>a+q.marks,0)} कुल अंक Firebase में सेव हुए।`;
+      $('examNewTitle').value='';$('examQuestionText').value='';$('examNewQuestionLimit').value='';examQuestionImages={};$('examQuestionImageControls').innerHTML='';
       // परीक्षा सेव हो चुकी है; परिणाम सूची refresh की विफलता को save failure न बताएं।
       if(currentRole==='instructor'){
         try{await loadInstructorExamResults();}
@@ -7556,105 +7581,7 @@ function switchStudentSection(sec) {
        (code==='NETWORK_ERROR'||/network|offline|disconnected/i.test((e&&e.message)||'')?' | इंटरनेट कनेक्शन जाँचकर दोबारा प्रयास करें।':'');
    }
  };
- window.loadExamManagement=async function(){
- if(currentRole!=='admin'){alert('केवल सुपर एडमिन पेपर प्रबंधन कर सकता है।');return;}
- const college=$('examManageCollege').value,trade=$('examManageTrade').value;
- if(!college||!trade)throw new Error('कॉलेज और ट्रेड चुनें।');
- const host=$('examManagementList'),status=$('examManagementStatus');
- status.textContent='Firebase से पेपर लोड हो रहे हैं...';host.innerHTML='';
- try{
-  const records=await readExamCollection(college,trade),rows=Object.entries(records);
-  status.textContent=`${rows.length} पेपर मिले।`;
-  host.innerHTML=rows.length?rows.map(([id,x])=>`<div class="exam-card" style="margin:8px 0;border:1px solid #dbeafe"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><div style="flex:1;min-width:180px"><b>${escExam(x.title||'बिना नाम का पेपर')}</b><div style="font-size:12px;color:#64748b">${(x.questions||[]).length} प्रश्न • ${Number(x.minutes)||30} मिनट • ID: ${escExam(id)}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="exam-action exam-primary" onclick="editExamPaper('${escExam(id)}')">एडिट</button><button type="button" class="exam-action exam-red" onclick="deleteExamPaper('${escExam(id)}')">डिलीट</button></div></div></div>`).join(''):'इस ट्रेड में कोई पेपर नहीं मिला।';
- }catch(e){status.textContent='सूची लोड नहीं हुई: '+(e.message||e);throw e;}
-};
-window.editExamPaper=async function(id){
- if(currentRole!=='admin'){alert('केवल सुपर एडमिन पेपर एडिट कर सकता है।');return;}
- try{
-  const college=$('examManageCollege').value,trade=$('examManageTrade').value,record=await readExamRecord(college,trade,id);
-  if(!record||!Array.isArray(record.questions))throw new Error('पेपर Firebase में नहीं मिला।');
-  editingExamPaper={id,record,college,trade};
-  $('examNewCollege').value=college;$('examNewTrade').value=trade;$('examNewTitle').value=record.title||'';$('examNewMinutes').value=Number(record.minutes)||30;$('examNewQuestionLimit').value='';$('examNewMarks').value=Number(record.questions[0]?.marks)||1;
-  $('examQuestionText').value=record.questions.map((q,i)=>`${i+1}. ${q.q}\n${(q.a||[]).map((v,j)=>`${'ABCD'[j]||String(j+1)}) ${v}`).join('\n')}\nउत्तर: ${'ABCD'[Number(q.c)]||'A'}`).join('\n\n');
-  examQuestionImages={};record.questions.forEach((q,i)=>{if(q.image)examQuestionImages[i]=q.image;});
-  renderExamQuestionImageControls(record.questions);
-  const save=document.querySelector('#examAdminModal button[onclick="createExamFromAdmin()"]');if(save)save.textContent='पेपर के बदलाव सेव करें';
-  $('examCancelPaperEdit').style.display='inline-block';$('examImportStatus').style.color='#1d4ed8';$('examImportStatus').textContent='एडिट मोड: प्रश्न, विकल्प, सही उत्तर और इमेज बदलकर सेव करें।';
-  $('examNewTitle').scrollIntoView({behavior:'smooth',block:'center'});
- }catch(e){alert('पेपर एडिट नहीं खुला: '+(e.message||e));}
-};
-window.cancelEditExamPaper=function(){
- editingExamPaper=null;examQuestionImages={};$('examNewTitle').value='';$('examQuestionText').value='';$('examQuestionImageControls').innerHTML='';
- const save=document.querySelector('#examAdminModal button[onclick="createExamFromAdmin()"]');if(save)save.textContent='परीक्षा और प्रश्न सेव करें';
- $('examCancelPaperEdit').style.display='none';$('examImportStatus').textContent='एडिट रद्द कर दिया गया।';
-};
-window.deleteExamPaper=async function(id){
- if(currentRole!=='admin'){alert('केवल सुपर एडमिन पेपर डिलीट कर सकता है।');return;}
- const college=$('examManageCollege').value,trade=$('examManageTrade').value,record=await readExamRecord(college,trade,id);
- if(!record){alert('यह पेपर पहले ही हट चुका है।');await loadExamManagement();return;}
- if(!confirm(`स्थायी डिलीट की पुष्टि करें।\nपेपर: ${record.title||id}\nकॉलेज: ${college}\nट्रेड: ${trade}\n\nपेपर, पुराने रिकॉर्ड-पथ, परिणाम और पेपर स्नैपशॉट Firebase से हटेंगे। यह वापस नहीं आएगा।`))return;
- try{
-  await Promise.all([
-   db().ref(`${examPath(college,trade)}/${id}`).remove(),
-   db().ref(`exam_portal/exams/${safeKey(college)}/${safeKey(trade)}/${id}`).remove(),
-   db().ref(`exam_paper_snapshots/${safeKey(college)}/${safeKey(trade)}/${id}`).remove(),
-   db().ref(`exam_results/${safeKey(college)}/${safeKey(trade)}/${id}`).remove()
-  ]);
-  if(editingExamPaper?.id===id)cancelEditExamPaper();
-  await loadExamManagement();alert('पेपर और उससे जुड़े Firebase रिकॉर्ड डिलीट हो गए।');
- }catch(e){console.error('Exam delete failed',e);alert('Firebase से पूरा डिलीट नहीं हुआ: '+(e.message||e)+'। Firebase Rules में संबंधित paths पर delete अनुमति जाँचें।');}
-};
-window.renameExamTradeFolder=async function(){
- if(currentRole!=='admin'){alert('केवल सुपर एडमिन फोल्डर एडिट कर सकता है।');return;}
- const college=$('examManageCollege').value,fromTrade=$('examManageTrade').value,toTrade=$('examManageRenameTrade').value;
- if(!college||!fromTrade||!toTrade){alert('कॉलेज और दोनों ट्रेड चुनें।');return;}
- if(fromTrade===toTrade){alert('नया ट्रेड नाम अलग चुनें।');return;}
- if(!confirm(`${college} के ${fromTrade} पेपर फोल्डर को ${toTrade} में स्थानांतरित करना है? पेपर, प्रश्न इमेज, परिणाम, स्नैपशॉट और परीक्षा लॉगिन इसी नए ट्रेड में चले जाएँगे।`))return;
- try{
-  const paths=[
-   [examPath(college,fromTrade),examPath(college,toTrade)],
-   [`exam_portal/exams/${safeKey(college)}/${safeKey(fromTrade)}`,`exam_portal/exams/${safeKey(college)}/${safeKey(toTrade)}`],
-   [`exam_paper_snapshots/${safeKey(college)}/${safeKey(fromTrade)}`,`exam_paper_snapshots/${safeKey(college)}/${safeKey(toTrade)}`],
-   [`exam_results/${safeKey(college)}/${safeKey(fromTrade)}`,`exam_results/${safeKey(college)}/${safeKey(toTrade)}`]
-  ];
-  const snaps=await Promise.all(paths.map(([src,dst])=>Promise.all([db().ref(src).once('value'),db().ref(dst).once('value')])));
-  for(let i=0;i<snaps.length;i++){
-   const source=snaps[i][0],destination=snaps[i][1];
-   if(destination.exists())throw new Error('लक्ष्य ट्रेड फोल्डर में पहले से डेटा मौजूद है। पहले उसे खाली करें; कोई डेटा नहीं बदला गया।');
-  }
-  const updates={};
-  paths.forEach(([src,dst],i)=>{if(snaps[i][0].exists()){updates[dst]=snaps[i][0].val();updates[src]=null;}});
-  const credRef=db().ref('exam_portal/credentials'),credSnap=await credRef.once('value'),creds=credSnap.val()||{};
-  Object.entries(creds).forEach(([key,x])=>{if(x&&String(x.collegeId)===String(college)&&String(x.trade).trim().toLowerCase()===String(fromTrade).trim().toLowerCase())updates[`exam_portal/credentials/${key}/trade`]=toTrade;});
-  if(!Object.keys(updates).length)throw new Error('इस ट्रेड फोल्डर में स्थानांतरित करने के लिए डेटा नहीं मिला।');
-  await db().ref().update(updates);
-  $('examManageTrade').value=toTrade;$('examManageRenameTrade').value=fromTrade;
-  await loadExamManagement();
-  alert(`फोल्डर सफलतापूर्वक ${toTrade} में स्थानांतरित हो गया।`);
- }catch(e){console.error('Trade folder rename/move failed',e);alert('फोल्डर एडिट/स्थानांतरण नहीं हुआ: '+(e.message||e)+'। Firebase Rules में दोनों ट्रेड paths पर read/write/delete अनुमति जाँचें।');}
-};
-window.deleteExamTradeFolder=async function(){
- if(currentRole!=='admin'){alert('केवल सुपर एडमिन ट्रेड पेपर फोल्डर डिलीट कर सकता है।');return;}
- const college=$('examManageCollege').value,trade=$('examManageTrade').value;
- if(!college||!trade){alert('कॉलेज और ट्रेड चुनें।');return;}
- const typed=prompt(`स्थायी रूप से ${trade} ट्रेड के सभी परीक्षा पेपर, परिणाम, स्नैपशॉट और संबंधित परीक्षा लॉगिन हटाने के लिए ट्रेड का नाम ठीक इसी तरह लिखें:`);
- if(typed!==trade){if(typed!==null)alert('ट्रेड का नाम मेल नहीं खाता। कुछ भी डिलीट नहीं किया गया।');return;}
- if(!confirm(`अंतिम पुष्टि: ${college} के ${trade} के सभी पेपर, पुराने/नए Firebase exam folders, सभी परिणाम, snapshots और उसी ट्रेड की परीक्षा login ID हटाई जाएँ? कॉलेज/ट्रेड की मूल सूची नहीं हटेगी।`))return;
- try{
-  const credRef=db().ref('exam_portal/credentials'),credSnap=await credRef.once('value'),creds=credSnap.val()||{};
-  const credentialRemovals=Object.entries(creds).filter(([,x])=>x&&String(x.collegeId)===String(college)&&String(x.trade).trim().toLowerCase()===String(trade).trim().toLowerCase()).map(([key])=>credRef.child(key).remove());
-  await Promise.all([
-   db().ref(examPath(college,trade)).remove(),
-   db().ref(`exam_portal/exams/${safeKey(college)}/${safeKey(trade)}`).remove(),
-   db().ref(`exam_paper_snapshots/${safeKey(college)}/${safeKey(trade)}`).remove(),
-   db().ref(`exam_results/${safeKey(college)}/${safeKey(trade)}`).remove(),
-   ...credentialRemovals
-  ]);
-  editingExamPaper=null;await loadExamManagement();
-  alert('ट्रेड का परीक्षा पेपर फोल्डर और उससे जुड़े सभी Firebase रिकॉर्ड डिलीट हो गए। कॉलेज/ट्रेड की मूल सूची सुरक्षित है।');
- }catch(e){console.error('Trade exam folder delete failed',e);alert('फोल्डर पूरी तरह डिलीट नहीं हुआ: '+(e.message||e)+'। Firebase Rules में सभी संबंधित paths पर delete अनुमति जाँचें।');}
-};
-window.loadAvailableExams=async function(){
+ window.loadAvailableExams=async function(){
    $('examStudentTradeLabel').textContent=`कॉलेज: ${getCollegeName(currentCollegeId)} | ट्रेड: ${currentTrade}`;
    $('examStudentHome').style.display='block';$('examTakePanel').style.display='none';$('examStudentResult').style.display='none';
    const data=await readExamCollection(currentCollegeId,currentTrade);
@@ -7926,7 +7853,7 @@ window.loadAvailableExams=async function(){
     const host=$('examAdminResults');examResultState.college=college;examResultState.trade=trade;
     examResultState.selectedCategory='';host.innerHTML='<p style="padding:12px">परीक्षाओं की सूची लोड हो रही है...</p>';
     const exams=await readExamCollection(college,trade);examResultState.exams=exams||{};
-    const groups={};Object.entries(exams||{}).forEach(([id,ex])=>{const c=examCategoryName(ex.title||ex.name);(groups[c] ||= []).push({id,...ex});});
+    const groups={};Object.entries(exams||{}).forEach(([id,ex])=>{const c=String(ex.folderName||'').trim()||examCategoryName(ex.title||ex.name);(groups[c] ||= []).push({id,...ex});});
     examResultState.groups=groups;const names=Object.keys(groups).sort((a,b)=>a.localeCompare(b,'hi'));
     if(!names.length){host.innerHTML='<p style="padding:12px">इस कॉलेज/ट्रेड में कोई परीक्षा सेव नहीं है।</p>';return;}
     host.innerHTML=`<h3 style="color:#1e3a8a;margin:8px 0 12px">📚 परीक्षा श्रेणी चुनें</h3><div class="exam-grid">${names.map(name=>`<button type="button" class="exam-card" style="text-align:left;cursor:pointer;background:#eff6ff" onclick="openExamResultCategory('${escExam(name).replace(/'/g,"&#39;")}')"><div style="font-size:22px">📁</div><b style="font-size:17px;color:#1e3a8a">${escExam(name)}</b><div style="color:#475569;margin-top:5px">${groups[name].length} परीक्षा(एँ)</div></button>`).join('')}</div>`;
